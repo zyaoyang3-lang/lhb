@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -19,7 +19,12 @@ jobs:
           python-version: "3.12"
       - run: pip install akshare
       - run: python fetch.py
-      - run: mkdir site && cp index.html data.js site/
+      - run: |
+          git config user.name "bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add history.js
+          git diff --cached --quiet || (git commit -m "更新历史记录" && git push)
+      - run: mkdir site && cp index.html data.js history.js site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
