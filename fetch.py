@@ -1,7 +1,9 @@
-import datetime as dt, json, os, time
+import datetime as dt, json, os, random, re, time
+from concurrent.futures import ThreadPoolExecutor
 import akshare as ak
 
 # 游资名单：[名称, [关键词组, ...]]。同一组关键词需同时出现在营业部名称里。可自行增删。
+# 增删游资时请同步修改 index.html 里的 DEFAULT_HY 与 STYLE，两处名单需保持一致。
 HY = [
  ["章盟主", [["国泰","上海","江苏路"],["国泰","宁波","彩虹北路"],["中信证券","杭州","延安路"],["中信证券","杭州","富春路"],["中泰","上海","建国中路"]]],
  ["炒股养家", [["中信证券","溧阳路"],["中信证券","古北路"],["光大","杭州","庆春路"],["华鑫","宛平南路"],["华鑫","宁波","沧海路"],["华鑫","红谷中大道"]]],
@@ -10,6 +12,23 @@ HY = [
  ["方新侠", [["兴业","陕西"]]],
  ["作手新一", [["国泰","南京","太平南路"],["国泰","武汉","紫阳东路"]]],
  ["桑田路", [["宁波","桑田路"]]],
+ ["陈小群", [["银河","大连","黄河路"],["银河","大连","金马路"],["银河","北京","中关村"],["东亚前海","苏州","留园路"]]],
+ ["上塘路", [["财通","杭州","上塘路"],["财通","杭州","体育馆"]]],
+ ["中山东路", [["国泰","中山东路"]]],
+ ["佛山系", [["光大","佛山","绿景"],["光大","佛山","季华"],["湘财","佛山","祖庙"],["长江","佛山","普澜"]]],
+ ["小鳄鱼", [["南京证券","大钟亭"],["中金财富","南京","太平南路"],["中投","南京","太平南路"],["华泰","上海","武定路"],["东方证券","源深路"]]],
+ ["欢乐海岸", [["中泰","深圳","欢乐海岸"],["华泰","益田路","荣超"],["中信证券","深圳分公司"]]],
+ ["余哥", [["东吴","苏州","相城大道"],["财通","普陀山"],["申港","湖北分公司"],["申港","江苏分公司"],["甬兴","四川分公司"]]],
+ ["呼家楼", [["中信","北京","呼家楼"],["中信建投","中信大厦"],["中信","上海","凯滨路"]]],
+ ["92科比", [["国泰","泰州","鼓楼南路"],["兴业","南京","天元东路"]]],
+ ["六一中路", [["招商","福州","六一中路"]]],
+ ["上海超短帮", [["国泰","上海","新闸路"]]],
+ ["深南哥", [["光大","深圳","金田路"],["申万","深圳","金田路"]]],
+ ["著名刺客", [["海通","北京","阜外"],["东莞证券","北京分公司"]]],
+ ["北京炒家", [["长城","绵阳","飞云大道"]]],
+ ["消闲派", [["国泰","宜昌","沿江大道"],["开源","西安","西大街"]]],
+ ["宁波解放南", [["光大","宁波","解放南"]]],
+ ["北京知春路", [["国泰","北京","知春路"]]],
 ]
 
 def hy_of(seat):
@@ -18,6 +37,34 @@ def hy_of(seat):
             if all(k in seat for k in ks):
                 return name
     return ""
+
+def is_st(name):
+    # ST / *ST / SST / S*ST 等风险警示股，一律剔除
+    s = str(name).replace(" ", "").replace("\u3000", "").upper()
+    return bool(re.match(r"^(?:\*?ST|S\*?ST)", s))
+
+def zt_pool(day):
+    # 涨停最快：当日收盘涨停股池，剔除 ST，按首次封板时间升序
+    # 返回 [[名称, 首次封板时间(HHMMSS), 连板数], ...]
+    try:
+        t = ak.stock_zt_pool_em(date=day.strftime("%Y%m%d"))
+    except Exception:
+        return []
+    if t is None or not len(t):
+        return []
+    out = []
+    for _, r in t.iterrows():
+        name = str(r["名称"]).replace(",", "")
+        if is_st(name):
+            continue
+        t0 = str(r["首次封板时间"]).strip().zfill(6)[:6]
+        try:
+            boards = int(r["连板数"])
+        except Exception:
+            boards = 1
+        out.append([name, t0, boards])
+    out.sort(key=lambda x: x[1])
+    return out
 
 def get(day):
     d = day.strftime("%Y%m%d")
@@ -45,6 +92,8 @@ df = df.drop_duplicates(subset="代码")
 rows, meta = [], {}
 for _, r in df.iterrows():
     name = str(r["名称"]).replace(",", "")
+    if is_st(name):
+        continue
     buy, sell = float(r["龙虎榜买入额"]) / 1e4, float(r["龙虎榜卖出额"]) / 1e4  # 元 -> 万元
     try:
         pct = round(float(r["涨跌幅"]), 2)
@@ -53,8 +102,32 @@ for _, r in df.iterrows():
     rows.append((name, str(r["代码"]), buy, sell))
     meta[name] = {"p": pct, "w": "；".join(why.get(r["代码"], []))}
 
+csv = "\n".join("%s,%.0f,%.0f" % (n, b, s) for n, _, b, s in rows)
+zt = zt_pool(day)
+
+# 幂等：与仓库里已同步的数据完全一致时直接退出。
+# 高频轮询下，数据没更新的轮次几乎秒退，不做席位抓取、不提交、不重复部署。
+def prev():
+    try:
+        t = open("data.js", encoding="utf-8").read()
+        d = re.search(r'LHB_DATE="([^"]+)"', t).group(1)
+        v = json.loads(re.search(r'LHB_DATA=("(?:\\.|[^"\\])*")', t).group(1))
+        z = json.loads(re.search(r'LHB_ZT=(\[.*?\]);', t, re.S).group(1))
+        return d, v, z
+    except Exception:
+        return "", "", []
+pdate, pcsv, pzt = prev()
+same = (pdate == day.isoformat() and pcsv == csv)
+if zt:  # 涨停池拿到数据才参与比较；拿不到时保留旧数据，避免因空列表反复重跑
+    same = same and (pzt == zt)
+if same:
+    print("数据未变化，跳过本轮更新")
+    raise SystemExit(0)
+zt_out = zt if zt else pzt
+
 d = day.strftime("%Y%m%d")
 def seat(code, flag):
+    time.sleep(random.uniform(0, 0.15))  # 轻微错峰，避免并发请求同时打接口
     for _ in range(2):  # 失败重试一次
         try:
             t = ak.stock_lhb_stock_detail_em(symbol=code, date=d, flag=flag).fillna(0)
@@ -64,11 +137,16 @@ def seat(code, flag):
             time.sleep(1)
     return []
 
+def one(item):
+    name, code = item
+    return name, {"buy": seat(code, "买入"), "sell": seat(code, "卖出")}
+
+# 席位明细并发抓取（原来逐只 + 每只 0.5s 等待，几十只股票要拖好几分钟）
 seats = {}
-for i, (name, code, _, _) in enumerate(rows, 1):
-    seats[name] = {"buy": seat(code, "买入"), "sell": seat(code, "卖出")}
-    time.sleep(0.5)
-    print("席位明细 %d/%d  %s" % (i, len(rows), name))
+with ThreadPoolExecutor(max_workers=5) as ex:
+    for i, (name, sd) in enumerate(ex.map(one, [(n, c) for n, c, _, _ in rows]), 1):
+        seats[name] = sd
+        print("席位明细 %d/%d  %s" % (i, len(rows), name))
 
 # ---- 历史记录（最近 30 个交易日）----
 hist = []
@@ -108,8 +186,7 @@ dump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
 with open("history.js", "w", encoding="utf-8") as f:
     f.write("window.LHB_HIST=%s;\n" % dump(hist))
 
-csv = "\n".join("%s,%.0f,%.0f" % (n, b, s) for n, _, b, s in rows)
 with open("data.js", "w", encoding="utf-8") as f:
-    f.write('window.LHB_DATE="%s";\nwindow.LHB_DATA=%s;\nwindow.LHB_SEATS=%s;\nwindow.LHB_META=%s;\nwindow.LHB_HY=%s;\n' % (
-        day.isoformat(), dump(csv), dump(seats), dump(meta), dump(HY)))
-print("完成：%s，共 %d 只，历史 %d 天" % (day, len(rows), len(hist)))
+    f.write('window.LHB_DATE="%s";\nwindow.LHB_DATA=%s;\nwindow.LHB_SEATS=%s;\nwindow.LHB_META=%s;\nwindow.LHB_HY=%s;\nwindow.LHB_ZT=%s;\n' % (
+        day.isoformat(), dump(csv), dump(seats), dump(meta), dump(HY), dump(zt_out)))
+print("完成：%s，共 %d 只，涨停 %d 只，历史 %d 天" % (day, len(rows), len(zt_out), len(hist)))
