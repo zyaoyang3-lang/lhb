@@ -43,9 +43,11 @@ jobs:
 
       # 轻量探测：只发 2 个 HTTP 请求判断数据是否已变，几秒结束。
       # 数据没变时输出 changed=false，后面「装依赖 / 抓席位 / 提交 / 部署」全部跳过，
-      # 因此可以放心地高频触发。手动触发且勾选 force 时跳过探测，直接完整重建。
+      # 因此可以放心地高频触发。
+      # 只有定时任务才需要探测：数据没变就整条流水线跳过。
+      # push（改了页面代码）和手动触发都要完整重建并部署，否则新页面发不出去。
       - id: probe
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.force != true }}
+        if: ${{ github.event_name == 'schedule' }}
         run: |
           python3 -m pip install --quiet requests
           python3 probe.py
