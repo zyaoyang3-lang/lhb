@@ -1,5 +1,12 @@
 name: 每日更新龙虎榜
 on:
+  # 推送页面代码（index.html 等）时自动部署，改完代码不用再手动找按钮。
+  # 只监听页面相关路径，避免每日任务自己提交 data.js/history.js 时重复触发。
+  push:
+    paths:
+      - "index.html"
+      - "fetch.py"
+      - "probe.py"
   schedule:
     # 北京时间 18:05–20:55，每 10 分钟一轮（UTC 10:05–12:55）
     # 刻意避开整点：GitHub Actions 定时任务在整点排队最严重
