@@ -42,7 +42,7 @@ em.o{border-color:var(--mute);color:var(--mute)}
 @media (max-width:700px){.cols{grid-template-columns:1fr}}
 .why{grid-column:1/-1;color:var(--mute)}
 small{color:var(--mute);margin-left:6px;font-size:11px}
-.bar2{margin:0 0 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bar2{margin:18px 0 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 #q{padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;width:200px}
 .hys{display:grid;grid-template-columns:1fr 1fr;gap:14px 28px}
 .hy{font-size:13px}.hy b{font-size:14px}.hy .tip{margin:2px 0 6px}
@@ -93,10 +93,10 @@ em.cs.down{border-color:var(--down);color:var(--down)}
  <div><b id="sNet"></b><span>净买入</span></div>
  <div><b id="sCnt"></b><span>上榜个股</span></div>
 </div>
-<div class="bar2"><input id="q" placeholder="搜索股票名…"><span id="chip"></span><span class="tip" id="qcnt"></span></div>
 <h2>游资动向总结</h2>
 <p class="tip">只统计进入买卖前五的席位；点游资名字可筛选下方股票；风格描述来自网络整理，仅供参考。</p>
 <div class="hys" id="hys"></div>
+<div class="bar2"><input id="q" placeholder="搜索股票名…"><span id="chip"></span><span class="tip" id="qcnt"></span></div>
 <h2 style="margin-top:32px">净买入前 15 / 净卖出前 15</h2>
 <p class="tip">点击股票可展开买卖前五席位。</p>
 <div id="chart"></div>
@@ -187,11 +187,6 @@ function visible(r){return (!qs||r.name.indexOf(qs)>=0)&&(!hyf||!!(HYAGG[hyf]&&H
 function hyView(){
  var el=document.getElementById("hys");
  if(!Object.keys(SEATS).length){el.innerHTML='<div class="tip">当前数据没有席位明细。</div>';return}
- // 搜索时游资板块不参与筛选，收起以免挡在搜索框和结果之间
- if(qs){
-  el.innerHTML='<div class="tip">搜索中已收起游资板块（它不参与搜索）。清空搜索框即可恢复。</div>';
-  return;
- }
  el.innerHTML=HY.map(function(g){
   var o=HYAGG[g[0]]||{},ks=Object.keys(o).sort(function(x,y){return Math.abs(o[y].b-o[y].s)-Math.abs(o[x].b-o[x].s)});
   return '<div class="hy"><b data-hy="'+esc(g[0])+'" style="cursor:pointer">'+esc(g[0])+(hyf===g[0]?" ✓":"")+'</b><div class="tip">'+esc(STYLE[g[0]]||"")+"</div>"+(ks.length?ks.map(function(k){
