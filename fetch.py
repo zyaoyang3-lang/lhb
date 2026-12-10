@@ -74,7 +74,11 @@ def get(day):
         return None
     return df if df is not None and len(df) else None
 
-day, df = dt.date.today(), None
+# 注意：GitHub Actions 跑在 UTC 时区，dt.date.today() 会比北京慢 8 小时。
+# 北京 00:00–08:00 期间 UTC 还在前一天，会导致取错日期。
+# 这里显式换算成北京时间（A 股交易日以北京时间为准）。
+_BJ = dt.timezone(dt.timedelta(hours=8))
+day, df = dt.datetime.now(_BJ).date(), None
 for _ in range(8):  # 今天没数据就往前找最近一个交易日
     df = get(day)
     if df is not None:
@@ -147,6 +151,13 @@ with ThreadPoolExecutor(max_workers=5) as ex:
     for i, (name, sd) in enumerate(ex.map(one, [(n, c) for n, c, _, _ in rows]), 1):
         seats[name] = sd
         print("席位明细 %d/%d  %s" % (i, len(rows), name))
+
+# 席位大面积抓取失败（接口限流/网络问题）时宁可整轮失败重试，
+# 也不要发布一个「游资板块全空」的页面覆盖掉正常数据。
+ok = sum(1 for sd in seats.values() if sd["buy"] or sd["sell"])
+if rows and ok < len(rows) * 0.6:
+    raise SystemExit("席位明细抓取失败过多（%d/%d 成功），本轮放弃，等待下次重试" % (ok, len(rows)))
+print("席位明细成功 %d/%d" % (ok, len(rows)))
 
 # ---- 历史记录（最近 30 个交易日）----
 hist = []

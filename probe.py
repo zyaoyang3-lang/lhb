@@ -106,12 +106,17 @@ def emit(changed):
 def main():
     try:
         pdate, pcsv, pzt = prev()
-        day = dt.date.today()
+        # GitHub Actions 是 UTC 时区，必须换算成北京时间，否则北京 00:00–08:00
+        # 期间会拿到前一天的日期，探测结果全错。
+        day = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date()
         csv = lhb_csv(day)
         zt = zt_list(day)
         if csv is None:
-            # 今天东财还没出龙虎榜数据：仓库里已有数据就等下一轮，还没有则需要首次构建
-            emit(bool(pcsv))
+            # 今天东财还没出数据。仓库里已有数据就等下一轮（changed=false，
+            # 整条流水线跳过，避免白跑一次构建部署）；仓库为空才需要首次构建。
+            # 注意：绝不能在这里输出 true —— fetch.py 往前找交易日后会判定
+            # 「数据未变化」直接退出，但工作流仍会继续部署旧数据，白白浪费一轮。
+            emit(not bool(pcsv))
             return
         same = (pdate == day.isoformat() and pcsv == csv)
         if zt:  # 涨停池拿到数据才参与比较，避免接口偶发为空导致反复重跑
