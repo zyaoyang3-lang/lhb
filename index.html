@@ -66,6 +66,7 @@ button{font:inherit;padding:7px 16px;border:0;border-radius:6px;background:var(-
 .allbox{margin-top:26px}
 #allPanel{margin-top:14px}
 #allCnt{margin-left:10px}
+#qcnt{margin:0}
 #allPanel h3{font-size:14px;margin:16px 0 6px}
 #ztBox{margin-top:26px}
 #ztBox h3{font-size:14px;margin:0 0 6px;color:var(--up)}
@@ -92,7 +93,7 @@ em.cs.down{border-color:var(--down);color:var(--down)}
  <div><b id="sNet"></b><span>净买入</span></div>
  <div><b id="sCnt"></b><span>上榜个股</span></div>
 </div>
-<div class="bar2"><input id="q" placeholder="搜索股票名…"><span id="chip"></span></div>
+<div class="bar2"><input id="q" placeholder="搜索股票名…"><span id="chip"></span><span class="tip" id="qcnt"></span></div>
 <h2>游资动向总结</h2>
 <p class="tip">只统计进入买卖前五的席位；点游资名字可筛选下方股票；风格描述来自网络整理，仅供参考。</p>
 <div class="hys" id="hys"></div>
@@ -186,6 +187,11 @@ function visible(r){return (!qs||r.name.indexOf(qs)>=0)&&(!hyf||!!(HYAGG[hyf]&&H
 function hyView(){
  var el=document.getElementById("hys");
  if(!Object.keys(SEATS).length){el.innerHTML='<div class="tip">当前数据没有席位明细。</div>';return}
+ // 搜索时游资板块不参与筛选，收起以免挡在搜索框和结果之间
+ if(qs){
+  el.innerHTML='<div class="tip">搜索中已收起游资板块（它不参与搜索）。清空搜索框即可恢复。</div>';
+  return;
+ }
  el.innerHTML=HY.map(function(g){
   var o=HYAGG[g[0]]||{},ks=Object.keys(o).sort(function(x,y){return Math.abs(o[y].b-o[y].s)-Math.abs(o[x].b-o[x].s)});
   return '<div class="hy"><b data-hy="'+esc(g[0])+'" style="cursor:pointer">'+esc(g[0])+(hyf===g[0]?" ✓":"")+'</b><div class="tip">'+esc(STYLE[g[0]]||"")+"</div>"+(ks.length?ks.map(function(k){
@@ -226,14 +232,15 @@ function allHtml(){
  return '<div class="cols">'+col("全部净买入（"+b.length+"）",b,"up",m)+col("全部净卖出（"+s.length+"）",s,"down",m)+"</div>";
 }
 function ztList(){
- var z=(window.LHB_ZT||[]).filter(function(a){return !isST(a[0])});
+ // 搜索时涨停最快也一并过滤，避免搜不到看起来像坏了
+ var z=(window.LHB_ZT||[]).filter(function(a){return !isST(a[0])&&(!qs||a[0].indexOf(qs)>=0)});
  z.sort(function(x,y){return x[1]<y[1]?-1:x[1]>y[1]?1:0});
  return z;
 }
 function ztHtml(){
  var z=ztList();
- if(!z.length)return "";
- return '<h3>涨停最快</h3><p class="tip">按首次封板时间升序，仅当日收盘涨停的非 ST 股，共 '+z.length+' 只。</p><div class="zlist">'+z.map(function(a){
+ if(!z.length)return qs?'<h3>涨停最快</h3><p class="tip">没有匹配「'+esc(qs)+'」的涨停股。</p>':"";
+ return '<h3>涨停最快</h3><p class="tip">按首次封板时间升序，仅当日收盘涨停的非 ST 股，共 '+z.length+' 只'+(qs?'（已按搜索过滤）':'')+'。</p><div class="zlist">'+z.map(function(a){
   return '<div class="seat"><span class="sn"><b class="zt">'+esc(fmtT(a[1]))+"</b>"+esc(a[0])+'</span><span class="sv">'+(a[2]>1?a[2]+" 连板":"首板")+"</span></div>";
  }).join("")+"</div>";
 }
@@ -263,6 +270,16 @@ function render(){
  var nm={name:"名称",buy:"买入额",sell:"卖出额",net:"净额",pct:"涨跌幅",streak:"连续上榜"};
  document.querySelectorAll("th").forEach(function(th){var k=th.dataset.k;th.textContent=nm[k]+(k===sortK?(sortDir<0?" ↓":" ↑"):"")});
  document.getElementById("chip").innerHTML=hyf?'<button data-clr="1">筛选：'+esc(hyf)+" ✕</button>":"";
+ // 搜索结果计数：输入后立刻有反馈，不用滚到下面才知道有没有匹配
+ // 计数区分龙虎榜与涨停池：有的股票只在涨停池里、没上龙虎榜，只报一个数字会让人困惑
+ var ztHit=qs?ztList().length:0;
+ var qtxt="";
+ if(qs){
+  qtxt="龙虎榜 "+vis.length+" 只";
+  if(ztHit)qtxt+=" · 涨停池 "+ztHit+" 只";
+  if(!vis.length&&!ztHit)qtxt+=" · 无匹配";
+ }
+ document.getElementById("qcnt").textContent=qtxt;
  hyView();
  renderAll();
 }
