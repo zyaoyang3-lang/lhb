@@ -77,7 +77,7 @@ button{font:inherit;padding:7px 16px;border:0;border-radius:6px;background:var(-
 .calGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:420px;margin:0 auto}
 .calDow{text-align:center;font-size:11px;color:var(--mute);padding:2px 0}
 .calCell{position:relative;height:38px;border:1px solid transparent;border-radius:6px;background:var(--bg);color:var(--fg);font-size:13px;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:center;cursor:default;user-select:none}
-.calCell.empty{background:transparent}
+.calCell.calBlank{background:transparent}
 .calCell.data{cursor:pointer;border-color:var(--line)}
 .calCell.data:hover{border-color:var(--fg)}
 .calCell.sel{background:var(--fg);color:var(--bg);border-color:var(--fg)}
@@ -354,17 +354,17 @@ function loadDay(idx){
   // 从席位算当日做T（买入榜与卖出榜同时出现的游资+股票）
   var bs={},ss={};
   Object.keys(SEATS).forEach(function(stock){var seen={};
-   (SEATS[stock].buy||[]).forEach(function(a){var g=hyName(a[0]);if(g){seen[g]=1;bs[g+">"+stock]=(bs[g+">"+stock]||0)+a[2]-a[3]}});
-   (SEATS[stock].sell||[]).forEach(function(a){var g=hyName(a[0]);if(g){ss[g+">"+stock]=(ss[g+">"+stock]||0)+a[2]-a[3]}});
+   (SEATS[stock].buy||[]).forEach(function(a){var g=hyName(a[0]);if(g){seen[g]=1;bs[g+">"+stock]=(bs[g+">"+stock]||0)+(a[1]-a[2])}});
+   (SEATS[stock].sell||[]).forEach(function(a){var g=hyName(a[0]);if(g){ss[g+">"+stock]=(ss[g+">"+stock]||0)+(a[1]-a[2])}});
   });
   hdData={};
   Object.keys(bs).forEach(function(key){if(ss[key]!=null&&bs[key]>0&&ss[key]<0){
    var p=key.split(">");hdData[p[0]]=hdData[p[0]]||{};hdData[p[0]][p[1]]=[Math.round(bs[key]),Math.round(ss[key])];
   }});
  }else{
-  // 历史日：用 history 的 r/z/h/hd 还原
+  // 历史日：用 history 的 r/z/h/hd/sd 还原（sd=当日买卖前五席位）
   var rec=findRec(d);
-  SEATS={};META={};ZT=rec&&rec.z?rec.z:[];
+  SEATS=rec&&rec.sd?rec.sd:{};META={};ZT=rec&&rec.z?rec.z:[];
   var arr=[];
   if(rec&&rec.r){
    rec.r.forEach(function(x){
@@ -411,7 +411,7 @@ function renderCal(){
  var html=dow.map(function(x){return '<div class="calDow">'+x+"</div>"}).join("");
  var first=new Date(calYear,calMon,1);
  var lead=(first.getDay()+6)%7;  // 周一为第一列
- for(var i=0;i<lead;i++)html+='<div class="calCell empty"></div>';
+ for(var i=0;i<lead;i++)html+='<div class="calCell calBlank"></div>';
  var dim=new Date(calYear,calMon+1,0).getDate();
  var todayDs=dayDate(state.idx);
  for(var day=1;day<=dim;day++){
