@@ -103,6 +103,10 @@ em.cs.both{border-color:#8b5cf6;color:#8b5cf6;cursor:help}
 .zlist{max-height:300px;overflow-y:auto;margin:0 0 20px;padding:2px 12px;border:1px solid var(--line);border-radius:6px}
 .zlist .seat:last-child{border-bottom:0}
 .zt{font-variant-numeric:tabular-nums;color:var(--up);font-weight:600;margin-right:8px}
+/* 游资动向里每只票下面列出命中的买卖营业部 */
+.hy .seatDep{font-size:11px;color:var(--mute);padding:0 0 4px;border-bottom:1px solid var(--line);line-height:1.45}
+.hy .seatDep .db{color:var(--up)}
+.hy .seatDep .ds{color:var(--down)}
 </style>
 <script src="data.js" charset="utf-8"></script>
 <script src="history.js" charset="utf-8"></script>
@@ -132,7 +136,7 @@ em.cs.both{border-color:#8b5cf6;color:#8b5cf6;cursor:help}
  <div><b id="sCnt"></b><span>上榜个股</span></div>
 </div>
 <h2>游资动向总结</h2>
-<p class="tip">只统计进入买卖前五的席位；点游资名字可筛选下方股票；风格描述来自网络整理，仅供参考。</p>
+<p class="tip">只统计进入买卖前五的席位；每只票下面列出该游资命中的营业部；点游资名字可筛选下方股票；风格描述来自网络整理，仅供参考。</p>
 <div class="hys" id="hys"></div>
 <div class="bar2"><input id="q" placeholder="搜索股票名…"><span id="chip"></span><span class="tip" id="qcnt"></span></div>
 <h2 style="margin-top:32px">净买入前 15 / 净卖出前 15</h2>
@@ -216,6 +220,26 @@ function tag(s){
  if(s.indexOf("股通专用")>=0)return '<em class="o">北向</em>';
  var g=hyName(s);return g?"<em>"+g+"</em>":"";
 }
+function seatShort(n){return String(n).replace(/股份有限公司|有限责任公司|证券营业部/g,"")}
+// 某游资在某只票上命中的营业部（来自当日买卖前五席位）
+function hySeatLine(g,stock){
+ var s=SEATS[stock];if(!s)return "";
+ var b=[],sl=[],tip=[];
+ ["buy","sell"].forEach(function(k){
+  (s[k]||[]).forEach(function(a){
+   if(hyName(a[0])!==g)return;
+   var nm=seatShort(a[0]);
+   if(k==="buy"){if(b.indexOf(nm)<0)b.push(nm)}
+   else{if(sl.indexOf(nm)<0)sl.push(nm)}
+   tip.push((k==="buy"?"买入榜 ":"卖出榜 ")+a[0]+" 买"+fmt(a[1])+" / 卖"+fmt(a[2]));
+  });
+ });
+ if(!b.length&&!sl.length)return "";
+ var out=[];
+ if(b.length)out.push('<span class="db">买 '+esc(b.join("、"))+"</span>");
+ if(sl.length)out.push('<span class="ds">卖 '+esc(sl.join("、"))+"</span>");
+ return '<div class="seatDep" title="'+esc(tip.join("；"))+'">'+out.join(" · ")+"</div>";
+}
 var STYLE={"章盟主":"趋势派，偏稳健，敢用大资金主封，也做蓝筹主升浪","炒股养家":"嗅觉灵敏，擅长点火引导封板，常做一字板","赵老哥":"题材派，喜欢强势涨停板，擅长题材波段","乔帮主":"低吸派，强势股断板后低吸博弈反包，多为一日游","方新侠":"喜欢多头排列加速上涨，连续加仓锁仓，基本不做接力","作手新一":"擅长连板和高位接力","桑田路":"以打板买入为主，可锁仓做 T，常参与妖股",
 "陈小群":"新生代游资，情绪周期与龙头战法，敢于锁仓，出手精准","上塘路":"顶级节点大师，首板胜率高，擅长扫板封板，多为隔日套利","中山东路":"东南派大资金，隔日快进快出，主打 20cm 创业板与赛道龙头","佛山系":"佛山无影脚，硬板缔造者，常独食封涨停，次日高开套利","小鳄鱼":"新生代 90 后游资，手法彪悍，偏好趋势容量票，常与机构合力","欢乐海岸":"老牌顶级游资，善锁仓造妖，主打人气龙头与波段主升","余哥":"95 后游资，擅长机构游资合力大妖股，常在高位上榜","呼家楼":"近年最强多头之一，席位溢价高，偏好主线龙头重仓主封","92科比":"淘股吧知名选手，精通各类短线手法，打板与低吸兼备","六一中路":"擅长人气股接力与情绪拐点，近年上榜频次居前","上海超短帮":"老牌超短资金，快进快出，偏好次新与题材首板","深南哥":"金田路老牌游资，偏好高位强势股与主升浪接力","著名刺客":"首板与低位潜伏见长，擅长事件驱动与题材挖掘","北京炒家":"打首板战法代表，高频小仓位，靠胜率累积复利","消闲派":"新生代活跃资金，偏好题材龙头与跌停反核博弈","宁波解放南":"宁波敢死队发源席位，老牌打板资金，历史席位仅供参考","北京知春路":"活跃于人气题材股，常见大额分歧博弈"};
 function buildAgg(hData,hdData){
@@ -286,7 +310,7 @@ function hyView(){
     var bv=hd[k][0],sv=hd[k][1];
     mk+=' <em class="cs both" title="同日买入 '+fmt(bv)+' / 卖出 '+fmt(Math.abs(sv))+'">↔ 做T</em>';
    }
-   return '<div class="seat"><span class="sn">'+esc(k)+mk+'</span><span class="sv '+(n>=0?"up":"down")+'">'+(n>=0?"净买入 ":"净卖出 ")+fmt(Math.abs(n))+"</span></div>"}).join(""):'<div class="tip">今日未上榜</div>')+"</div>"}).join("");
+   return '<div class="seat"><span class="sn">'+esc(k)+mk+'</span><span class="sv '+(n>=0?"up":"down")+'">'+(n>=0?"净买入 ":"净卖出 ")+fmt(Math.abs(n))+"</span></div>"+hySeatLine(name,k)}).join(""):'<div class="tip">今日未上榜</div>')+"</div>"}).join("");
 }
 function list(title,arr,idx){
  return "<div><h3>"+title+"</h3>"+(arr.length?arr.map(function(a){
