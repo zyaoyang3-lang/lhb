@@ -108,14 +108,21 @@ def main():
         pdate, pcsv, pzt = prev()
         # GitHub Actions 是 UTC 时区，必须换算成北京时间，否则北京 00:00–08:00
         # 期间会拿到前一天的日期，探测结果全错。
-        day = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date()
-        csv = lhb_csv(day)
-        zt = zt_list(day)
+        today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date()
+        # 关键修复：必须和 fetch.py 一样往前找最近一个已出数据的交易日。
+        # 旧逻辑只探测「今天」：周五盘后东财还没出数、或周末运行时 lhb_csv
+        # 直接返回 None，于是输出 changed=false 把整条流水线跳过。结果就是
+        # 最近交易日的数据永远补不进来（表现为 12-11 数据一直停在 12-10）。
+        day, csv, zt = today, None, []
+        for i in range(8):  # 与 fetch.py 的回溯天数保持一致
+            d = today - dt.timedelta(days=i)
+            c = lhb_csv(d)
+            if c is not None:
+                day, csv = d, c
+                zt = zt_list(d)
+                break
         if csv is None:
-            # 今天东财还没出数据。仓库里已有数据就等下一轮（changed=false，
-            # 整条流水线跳过，避免白跑一次构建部署）；仓库为空才需要首次构建。
-            # 注意：绝不能在这里输出 true —— fetch.py 往前找交易日后会判定
-            # 「数据未变化」直接退出，但工作流仍会继续部署旧数据，白白浪费一轮。
+            # 连续 8 天都没有数据（极端情况）：仓库为空才需要首次构建。
             emit(not bool(pcsv))
             return
         same = (pdate == day.isoformat() and pcsv == csv)
