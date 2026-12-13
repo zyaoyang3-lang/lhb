@@ -228,7 +228,10 @@ function hySeatLine(g,stock){
  ["buy","sell"].forEach(function(k){
   (s[k]||[]).forEach(function(a){
    if(hyName(a[0])!==g)return;
-   var nm=seatShort(a[0]);
+   // a=[营业部, 买入万元, 卖出万元]，买入榜取买入额，卖出榜取卖出额
+   var amt=(k==="buy"?a[1]:a[2]);
+   if(!amt)return;
+   var nm=seatShort(a[0])+" "+fmt(amt);
    if(k==="buy"){if(b.indexOf(nm)<0)b.push(nm)}
    else{if(sl.indexOf(nm)<0)sl.push(nm)}
    tip.push((k==="buy"?"买入榜 ":"卖出榜 ")+a[0]+" 买"+fmt(a[1])+" / 卖"+fmt(a[2]));
@@ -236,8 +239,8 @@ function hySeatLine(g,stock){
  });
  if(!b.length&&!sl.length)return "";
  var out=[];
- if(b.length)out.push('<span class="db">买 '+esc(b.join("、"))+"</span>");
- if(sl.length)out.push('<span class="ds">卖 '+esc(sl.join("、"))+"</span>");
+ if(b.length)out.push('<span class="db">买入 '+esc(b.join("、"))+"</span>");
+ if(sl.length)out.push('<span class="ds">卖出 '+esc(sl.join("、"))+"</span>");
  return '<div class="seatDep" title="'+esc(tip.join("；"))+'">'+out.join(" · ")+"</div>";
 }
 var STYLE={"章盟主":"趋势派，偏稳健，敢用大资金主封，也做蓝筹主升浪","炒股养家":"嗅觉灵敏，擅长点火引导封板，常做一字板","赵老哥":"题材派，喜欢强势涨停板，擅长题材波段","乔帮主":"低吸派，强势股断板后低吸博弈反包，多为一日游","方新侠":"喜欢多头排列加速上涨，连续加仓锁仓，基本不做接力","作手新一":"擅长连板和高位接力","桑田路":"以打板买入为主，可锁仓做 T，常参与妖股",
