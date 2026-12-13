@@ -63,6 +63,30 @@ button{font:inherit;padding:7px 16px;border:0;border-radius:6px;background:var(-
 .credit{font-size:12px;color:var(--mute);letter-spacing:.4px}
 .credit.top{margin:0 0 10px}
 .credit.bot{margin-top:30px;padding-top:12px;border-top:1px solid var(--line)}
+.datenav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;background:var(--panel);border-radius:8px}
+.datenav button{padding:5px 12px;font-size:13px;background:var(--bg);color:var(--fg);border:1px solid var(--line)}
+.datenav button:hover:not(:disabled){border-color:var(--fg)}
+.datenav button:disabled{opacity:.4;cursor:default}
+.datenav .dlabel{font-weight:600;font-variant-numeric:tabular-nums}
+.datenav .dspacer{flex:1}
+.datenav .dhint{font-size:12px;color:var(--mute)}
+.calWrap{background:var(--panel);border-radius:8px;padding:12px;margin-bottom:18px}
+.calHead{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:10px}
+.calHead b{font-size:15px;font-variant-numeric:tabular-nums;min-width:110px;text-align:center}
+.calHead button{padding:3px 10px;font-size:13px;background:var(--bg);color:var(--fg);border:1px solid var(--line)}
+.calGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:420px;margin:0 auto}
+.calDow{text-align:center;font-size:11px;color:var(--mute);padding:2px 0}
+.calCell{position:relative;height:38px;border:1px solid transparent;border-radius:6px;background:var(--bg);color:var(--fg);font-size:13px;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:center;cursor:default;user-select:none}
+.calCell.empty{background:transparent}
+.calCell.data{cursor:pointer;border-color:var(--line)}
+.calCell.data:hover{border-color:var(--fg)}
+.calCell.sel{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.calCell.off{color:var(--mute);opacity:.38;background:transparent}
+.calCell.work{color:var(--fg);opacity:1;background:transparent}
+.calCell .mk{position:absolute;bottom:1px;right:3px;font-size:9px;line-height:1}
+.calCell .dot{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);width:3px;height:3px;border-radius:50%;background:currentColor;opacity:.6}
+.legend2{text-align:center;font-size:11px;color:var(--mute);margin-top:8px}
+@media (max-width:520px){.calGrid{gap:2px}.calCell{min-height:30px;font-size:12px}}
 .allbox{margin-top:26px}
 #allPanel{margin-top:14px}
 #allCnt{margin-left:10px}
@@ -74,6 +98,7 @@ button{font:inherit;padding:7px 16px;border:0;border-radius:6px;background:var(-
 em.cs{margin-left:6px;font-weight:600}
 em.cs.up{border-color:var(--up);color:var(--up)}
 em.cs.down{border-color:var(--down);color:var(--down)}
+em.cs.both{border-color:#8b5cf6;color:#8b5cf6;cursor:help}
 #allChart{margin-bottom:20px}
 .zlist{max-height:300px;overflow-y:auto;margin:0 0 20px;padding:2px 12px;border:1px solid var(--line);border-radius:6px}
 .zlist .seat:last-child{border-bottom:0}
@@ -87,6 +112,19 @@ em.cs.down{border-color:var(--down);color:var(--down)}
 <div class="credit top">© @jaay</div>
 <h1>龙虎榜资金动向</h1>
 <p class="sub" id="note">当前为示例数据（虚构），单位：万元。</p>
+<div class="datenav">
+ <button id="prevDay" type="button" title="上一个交易日">◀ 上一日</button>
+ <button id="calToggle" type="button" title="展开/收起日历">📅 <span id="curDateLbl"></span></button>
+ <button id="nextDay" type="button" title="下一个交易日">下一日 ▶</button>
+ <button id="latestDay" type="button">回到最新</button>
+ <span class="dspacer"></span>
+ <span class="dhint" id="dayHint"></span>
+</div>
+<div class="calWrap" id="calWrap">
+ <div class="calHead"><button id="calPrev" type="button">◀</button><b id="calMonth"></b><button id="calNext" type="button">▶</button></div>
+ <div class="calGrid" id="calGrid"></div>
+ <div class="legend2">灰暗=休市 · 节=节假日 · 班=调休补班（周末补班日正常显示）· 圆点=有数据</div>
+</div>
 <div class="sum">
  <div><b id="sBuy"></b><span>总买入</span></div>
  <div><b id="sSell"></b><span>总卖出</span></div>
@@ -147,7 +185,18 @@ var DEFAULT_HY=[
  ["北京知春路", [["国泰","北京","知春路"]]]
 ];
 var HY=(window.LHB_HY&&window.LHB_HY.length>=DEFAULT_HY.length)?window.LHB_HY:DEFAULT_HY;
-var rows=[],sortK="net",sortDir=-1,cur="",SEATS=window.LHB_SEATS||{},META=window.LHB_META||{},HIST=window.LHB_HIST||[],qs="",hyf="",HYAGG={},allOpen=false;
+var rows=[],sortK="net",sortDir=-1,cur="",SEATS={},META={},ZT=[],qs="",hyf="",HYAGG={},HYD={},allOpen=false;
+var HIST=window.LHB_HIST||[];          // 历史（新结构：{d,r,z,h}）
+var LATEST={d:window.LHB_DATE||"",data:window.LHB_DATA||"",seats:window.LHB_SEATS||{},meta:window.LHB_META||{},zt:window.LHB_ZT||[]};
+// 统一的时间轴：历史日期 + 最新日期（去重、升序）。每一天都能还原出完整数据。
+var DAYS=[],state={idx:0,custom:false};
+function buildDays(){
+ var seen={},out=[];
+ HIST.forEach(function(x){if(x.d&&!seen[x.d]){seen[x.d]=1;out.push(x.d)}});
+ if(LATEST.d&&!seen[LATEST.d]){seen[LATEST.d]=1;out.push(LATEST.d)}
+ out.sort();
+ DAYS=out;
+}
 function isST(n){return /^(?:\*?ST|S\*?ST)/.test(String(n).replace(/[\s\u3000]/g,"").toUpperCase())}
 function dropST(){
  Object.keys(SEATS).forEach(function(k){if(isST(k))delete SEATS[k]});
@@ -169,16 +218,54 @@ function tag(s){
 }
 var STYLE={"章盟主":"趋势派，偏稳健，敢用大资金主封，也做蓝筹主升浪","炒股养家":"嗅觉灵敏，擅长点火引导封板，常做一字板","赵老哥":"题材派，喜欢强势涨停板，擅长题材波段","乔帮主":"低吸派，强势股断板后低吸博弈反包，多为一日游","方新侠":"喜欢多头排列加速上涨，连续加仓锁仓，基本不做接力","作手新一":"擅长连板和高位接力","桑田路":"以打板买入为主，可锁仓做 T，常参与妖股",
 "陈小群":"新生代游资，情绪周期与龙头战法，敢于锁仓，出手精准","上塘路":"顶级节点大师，首板胜率高，擅长扫板封板，多为隔日套利","中山东路":"东南派大资金，隔日快进快出，主打 20cm 创业板与赛道龙头","佛山系":"佛山无影脚，硬板缔造者，常独食封涨停，次日高开套利","小鳄鱼":"新生代 90 后游资，手法彪悍，偏好趋势容量票，常与机构合力","欢乐海岸":"老牌顶级游资，善锁仓造妖，主打人气龙头与波段主升","余哥":"95 后游资，擅长机构游资合力大妖股，常在高位上榜","呼家楼":"近年最强多头之一，席位溢价高，偏好主线龙头重仓主封","92科比":"淘股吧知名选手，精通各类短线手法，打板与低吸兼备","六一中路":"擅长人气股接力与情绪拐点，近年上榜频次居前","上海超短帮":"老牌超短资金，快进快出，偏好次新与题材首板","深南哥":"金田路老牌游资，偏好高位强势股与主升浪接力","著名刺客":"首板与低位潜伏见长，擅长事件驱动与题材挖掘","北京炒家":"打首板战法代表，高频小仓位，靠胜率累积复利","消闲派":"新生代活跃资金，偏好题材龙头与跌停反核博弈","宁波解放南":"宁波敢死队发源席位，老牌打板资金，历史席位仅供参考","北京知春路":"活跃于人气题材股，常见大额分歧博弈"};
-function buildAgg(){
- HYAGG={};
+function buildAgg(hData,hdData){
+ HYAGG={};HYD=hdData||{};
+ if(hData){  // 历史日期：直接用已算好的游资净额 h，无需席位明细
+  Object.keys(hData).forEach(function(g){
+   HYAGG[g]=HYAGG[g]||{};
+   Object.keys(hData[g]).forEach(function(stock){
+    var n=hData[g][stock];
+    HYAGG[g][stock]={b:Math.max(n,0),s:Math.max(-n,0),net:n};
+   });
+  });
+  return;
+ }
  Object.keys(SEATS).forEach(function(stock){var seen={};
   ["buy","sell"].forEach(function(k){(SEATS[stock][k]||[]).forEach(function(a){
    if(seen[a[0]])return;seen[a[0]]=1;
    var g=hyName(a[0]);if(!g)return;
-   var o=HYAGG[g]=HYAGG[g]||{},t=o[stock]=o[stock]||{b:0,s:0};t.b+=a[1];t.s+=a[2]})})});
+   var o=HYAGG[g]=HYAGG[g]||{},t=o[stock]=o[stock]||{b:0,s:0};t.b+=a[1];t.s+=a[2];t.net=t.b-t.s})})});
 }
-function hyStreak(g,k,n){var c=0;for(var i=HIST.length-1;i>=0;i--){var v=HIST[i].h&&HIST[i].h[g]&&HIST[i].h[g][k];if(!v||(v>0)!==(n>=0))break;c++}return c}
-function streakOf(n){var c=0;for(var i=HIST.length-1;i>=0&&HIST[i].s[n]!==undefined;i--)c++;return c}
+function dayDate(i){return DAYS[i]||""}
+// 某股票在指定日期是否上榜（兼容新 r 结构和旧 s 结构）
+function hasStock(rec,n){
+ if(!rec)return false;
+ if(rec.r)return rec.r.some(function(x){return x[0]===n});
+ if(rec.s)return rec.s[n]!==undefined;
+ return false;
+}
+function findRec(d){for(var i=HIST.length-1;i>=0;i--)if(HIST[i].d===d)return HIST[i];return null}
+// 连续上榜：从当前查看日期往前数（含当日），数据随日期切换而变，保证对得上
+function streakOf(n){
+ var d=dayDate(state.idx),c=0,i=DAYS.indexOf(d);
+ if(i<0)i=DAYS.length-1;
+ for(;i>=0;i--){var dq=DAYS[i];var rec=dq===LATEST.d?null:findRec(dq);
+  if(dq===LATEST.d){if(rows.some(function(r){return r.name===n}))c++;else break}
+  else if(hasStock(rec,n))c++;else break;
+ }
+ return c;
+}
+function hyStreak(g,k,n){
+ var d=dayDate(state.idx),c=0,i=DAYS.indexOf(d);
+ if(i<0)i=DAYS.length-1;
+ for(;i>=0;i--){
+  var dq=DAYS[i],v;
+  if(dq===LATEST.d){var o=HYAGG[g]&&HYAGG[g][k];v=o?o.b-o.s:0}
+  else{var rec=findRec(dq);v=rec&&rec.h&&rec.h[g]&&rec.h[g][k]}
+  if(!v||(v>0)!==(n>=0))break;c++;
+ }
+ return c;
+}
 function enrich(a){a.forEach(function(r){var m=META[r.name];r.pct=m&&m.p!=null?m.p:null;r.streak=streakOf(r.name)});return a}
 function pctCell(r){return r.pct==null?"<td>-</td>":'<td class="'+(r.pct>=0?"up":"down")+'">'+(r.pct>0?"+":"")+r.pct.toFixed(2)+"%</td>"}
 function streakCell(r){return "<td>"+(r.streak>=2?r.streak+" 天":"-")+"</td>"}
@@ -186,13 +273,19 @@ function nv(x){return x==null?-1e9:x}
 function visible(r){return (!qs||r.name.indexOf(qs)>=0)&&(!hyf||!!(HYAGG[hyf]&&HYAGG[hyf][r.name]))}
 function hyView(){
  var el=document.getElementById("hys");
- if(!Object.keys(SEATS).length){el.innerHTML='<div class="tip">当前数据没有席位明细。</div>';return}
+ if(!Object.keys(HYAGG).length){el.innerHTML='<div class="tip">当前数据没有席位明细。</div>';return}
  el.innerHTML=HY.map(function(g){
-  var o=HYAGG[g[0]]||{},ks=Object.keys(o).sort(function(x,y){return Math.abs(o[y].b-o[y].s)-Math.abs(o[x].b-o[x].s)});
-  return '<div class="hy"><b data-hy="'+esc(g[0])+'" style="cursor:pointer">'+esc(g[0])+(hyf===g[0]?" ✓":"")+'</b><div class="tip">'+esc(STYLE[g[0]]||"")+"</div>"+(ks.length?ks.map(function(k){
-   var n=o[k].b-o[k].s,c=hyStreak(g[0],k,n);
-   // 同一游资对同一只股票连续多日同向操作时打标，区分买入/卖出方向
+  var name=g[0],o=HYAGG[name]||{},hd=HYD[name]||{};
+  var ks=Object.keys(o).sort(function(x,y){return Math.abs((o[y].net!=null?o[y].net:o[y].b-o[y].s))-Math.abs((o[x].net!=null?o[x].net:o[x].b-o[x].s))});
+  return '<div class="hy"><b data-hy="'+esc(name)+'" style="cursor:pointer">'+esc(name)+(hyf===name?" ✓":"")+'</b><div class="tip">'+esc(STYLE[name]||"")+"</div>"+(ks.length?ks.map(function(k){
+   var n=o[k].net!=null?o[k].net:o[k].b-o[k].s,c=hyStreak(name,k,n);
+   // 连续同向操作标记
    var mk=c>=2?'<em class="cs '+(n>=0?"up":"down")+'">'+(n>=0?"连续买入 ":"连续卖出 ")+c+" 天</em>":"";
+   // 同时买卖（做T）标记：悬浮显示买入/卖出两侧金额
+   if(hd[k]){
+    var bv=hd[k][0],sv=hd[k][1];
+    mk+=' <em class="cs both" title="同日买入 '+fmt(bv)+' / 卖出 '+fmt(Math.abs(sv))+'">↔ 做T</em>';
+   }
    return '<div class="seat"><span class="sn">'+esc(k)+mk+'</span><span class="sv '+(n>=0?"up":"down")+'">'+(n>=0?"净买入 ":"净卖出 ")+fmt(Math.abs(n))+"</span></div>"}).join(""):'<div class="tip">今日未上榜</div>')+"</div>"}).join("");
 }
 function list(title,arr,idx){
@@ -200,9 +293,15 @@ function list(title,arr,idx){
   return '<div class="seat"><span class="sn">'+esc(a[0].replace(/股份有限公司|有限责任公司|证券营业部/g,""))+tag(a[0])+'</span><span class="sv">'+fmt(a[idx])+"</span></div>"}).join(""):'<span class="tip">无数据</span>')+"</div>";
 }
 function info(n){
- var m=META[n],c=0;if(!m)return"";
- HIST.slice(-10).forEach(function(x){if(x.s[n]!==undefined)c++});
- return '<div class="why">'+(m.p!=null?"涨跌幅 "+(m.p>0?"+":"")+m.p.toFixed(2)+"% · ":"")+(HIST.length?"近 "+Math.min(10,HIST.length)+" 个交易日上榜 "+c+" 次 · ":"")+"上榜原因："+esc(m.w||"—")+"</div>";
+ var m=META[n];if(!m)return"";
+ var i=DAYS.indexOf(dayDate(state.idx));if(i<0)i=DAYS.length-1;
+ var start=Math.max(0,i-9),c=0;
+ for(var k=start;k<=i;k++){var dq=DAYS[k];
+  if(dq===LATEST.d){if(rows.some(function(r){return r.name===n}))c++}
+  else if(hasStock(findRec(dq),n))c++;
+ }
+ var span=Math.min(10,i+1);
+ return '<div class="why">'+(m.p!=null?"涨跌幅 "+(m.p>0?"+":"")+m.p.toFixed(2)+"% · ":"")+(span?"近 "+span+" 个交易日上榜 "+c+" 次 · ":"")+"上榜原因："+esc(m.w||"—")+"</div>";
 }
 function detail(n){
  var s=SEATS[n];
@@ -227,8 +326,10 @@ function allHtml(){
  return '<div class="cols">'+col("全部净买入（"+b.length+"）",b,"up",m)+col("全部净卖出（"+s.length+"）",s,"down",m)+"</div>";
 }
 function ztList(){
- // 搜索时涨停最快也一并过滤，避免搜不到看起来像坏了
- var z=(window.LHB_ZT||[]).filter(function(a){return !isST(a[0])&&(!qs||a[0].indexOf(qs)>=0)});
+ // 历史日期若没有涨停池数据，按当日涨跌幅>=9.8% 推算（封板时间未知，排末尾）
+ var z=ZT;
+ if(!z.length&&rows.length){z=rows.filter(function(r){return r.pct!=null&&r.pct>=9.8}).map(function(r){return [r.name,"999999",1]})}
+ z=z.filter(function(a){return !isST(a[0])&&(!qs||a[0].indexOf(qs)>=0)});
  z.sort(function(x,y){return x[1]<y[1]?-1:x[1]>y[1]?1:0});
  return z;
 }
@@ -239,6 +340,123 @@ function ztHtml(){
   return '<div class="seat"><span class="sn"><b class="zt">'+esc(fmtT(a[1]))+"</b>"+esc(a[0])+'</span><span class="sv">'+(a[2]>1?a[2]+" 连板":"首板")+"</span></div>";
  }).join("")+"</div>";
 }
+// ---- 日期切换：按选中日期还原完整数据 ----
+function loadDay(idx){
+ idx=Math.max(0,Math.min(DAYS.length-1,idx));
+ state.idx=idx;
+ var d=DAYS[idx];
+ cur="";hyf="";  // 切换日期重置行展开与游资筛选，避免状态错乱
+ var hData=null,hdData=null;
+ if(d===LATEST.d){
+  // 最新日：用 data.js 的完整数据（含真实席位明细）
+  SEATS=LATEST.seats;META=LATEST.meta;ZT=LATEST.zt;
+  rows=enrich(parse(LATEST.data));
+  // 从席位算当日做T（买入榜与卖出榜同时出现的游资+股票）
+  var bs={},ss={};
+  Object.keys(SEATS).forEach(function(stock){var seen={};
+   (SEATS[stock].buy||[]).forEach(function(a){var g=hyName(a[0]);if(g){seen[g]=1;bs[g+">"+stock]=(bs[g+">"+stock]||0)+a[2]-a[3]}});
+   (SEATS[stock].sell||[]).forEach(function(a){var g=hyName(a[0]);if(g){ss[g+">"+stock]=(ss[g+">"+stock]||0)+a[2]-a[3]}});
+  });
+  hdData={};
+  Object.keys(bs).forEach(function(key){if(ss[key]!=null&&bs[key]>0&&ss[key]<0){
+   var p=key.split(">");hdData[p[0]]=hdData[p[0]]||{};hdData[p[0]][p[1]]=[Math.round(bs[key]),Math.round(ss[key])];
+  }});
+ }else{
+  // 历史日：用 history 的 r/z/h/hd 还原
+  var rec=findRec(d);
+  SEATS={};META={};ZT=rec&&rec.z?rec.z:[];
+  var arr=[];
+  if(rec&&rec.r){
+   rec.r.forEach(function(x){
+    arr.push({name:x[0],buy:x[1],sell:x[2],net:x[1]-x[2]});
+    META[x[0]]={p:x[3],w:x[4]||""};
+   });
+  }
+  rows=enrich(arr);
+  hData=rec&&rec.h?rec.h:null;
+  hdData=rec&&rec.hd?rec.hd:null;
+ }
+ dropST();
+ buildAgg(hData,hdData);
+ state.custom=false;
+ updateNav();
+ render();
+}
+// 2026 年节假日（国务院办公厅安排）：放假日期 + 调休补班日期
+var HOLIDAYS={},MAKEUP={};
+(function(){
+ [["2026-01-01","2026-01-03"],["2026-02-15","2026-02-23"],["2026-04-04","2026-04-06"],
+  ["2026-05-01","2026-05-05"],["2026-06-19","2026-06-21"],["2026-09-25","2026-09-27"],
+  ["2026-10-01","2026-10-07"]].forEach(function(r){
+   var a=new Date(r[0]+"T00:00:00"),b=new Date(r[1]+"T00:00:00");
+   for(var t=a;t<=b;t.setDate(t.getDate()+1))HOLIDAYS[iso(t)]=1;
+ });
+ ["2026-01-04","2026-02-14","2026-02-28","2026-05-09","2026-09-20","2026-10-10"].forEach(function(d){MAKEUP[d]=1});
+})();
+function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function dayType(ds){
+ var d=new Date(ds+"T00:00:00"),w=d.getDay(),isWeekend=(w===0||w===6);
+ if(DAYS.indexOf(ds)>=0)return {t:"data"};
+ if(MAKEUP[ds])return {t:"makeup"};       // 调休补班：标"班"，不灰暗（含周末补班）
+ if(HOLIDAYS[ds])return {t:"holiday"};    // 法定节假日：灰暗 + 标"节"
+ if(isWeekend)return {t:"weekend"};       // 普通周末：灰暗
+ return {t:"none"};                       // 普通工作日但无数据
+}
+var calYear=0,calMon=0;
+function renderCal(){
+ var grid=document.getElementById("calGrid");
+ if(!grid)return;
+ document.getElementById("calMonth").textContent=calYear+" 年 "+(calMon+1)+" 月";
+ var dow=["一","二","三","四","五","六","日"];
+ var html=dow.map(function(x){return '<div class="calDow">'+x+"</div>"}).join("");
+ var first=new Date(calYear,calMon,1);
+ var lead=(first.getDay()+6)%7;  // 周一为第一列
+ for(var i=0;i<lead;i++)html+='<div class="calCell empty"></div>';
+ var dim=new Date(calYear,calMon+1,0).getDate();
+ var todayDs=dayDate(state.idx);
+ for(var day=1;day<=dim;day++){
+  var ds=iso(new Date(calYear,calMon,day)),ty=dayType(ds),cls="calCell",mk="",dot="";
+  if(ty.t==="data"){
+   cls+=" data";dot='<i class="dot"></i>';
+   if(ds===todayDs)cls+=" sel";
+  }else if(ty.t==="makeup"){cls+=" work";mk='<span class="mk">班</span>'}
+  else if(ty.t==="holiday"){cls+=" off";mk='<span class="mk">节</span>'}
+  else if(ty.t==="weekend"){cls+=" off"}
+  else{cls+=" off"}
+  html+='<div class="'+cls+'" data-d="'+ds+'" title="'+ds+(ty.t==="data"?"（有数据）":ty.t==="holiday"?" 节假日":ty.t==="makeup"?" 调休补班":ty.t==="weekend"?" 周末休市":"")+'">'+day+mk+dot+"</div>";
+ }
+ grid.innerHTML=html;
+}
+function updateNav(){
+ var d=dayDate(state.idx),i=state.idx;
+ document.getElementById("prevDay").disabled=i<=0;
+ document.getElementById("nextDay").disabled=i>=DAYS.length-1;
+ document.getElementById("curDateLbl").textContent=d||"选择日期";
+ var latest=DAYS.length?DAYS[DAYS.length-1]:"";
+ document.getElementById("latestDay").disabled=(d===latest);
+ document.getElementById("dayHint").textContent=
+  (d===latest?"最新数据":"历史数据")+" · 共 "+DAYS.length+" 个交易日"+(state.custom?" · 自定义粘贴":"");
+ var note=document.getElementById("note");
+ if(!state.custom)note.textContent="数据日期："+d+"，单位：万元。"+(d===latest?"":"（历史回看）");
+ // 日历跟随当前日期所在月
+ if(d){var dd=new Date(d+"T00:00:00");calYear=dd.getFullYear();calMon=dd.getMonth()}
+ renderCal();
+}
+function initNav(){
+ document.getElementById("prevDay").addEventListener("click",function(){loadDay(state.idx-1)});
+ document.getElementById("nextDay").addEventListener("click",function(){loadDay(state.idx+1)});
+ document.getElementById("latestDay").addEventListener("click",function(){loadDay(DAYS.length-1)});
+ document.getElementById("calToggle").addEventListener("click",function(){
+  var w=document.getElementById("calWrap");w.style.display=w.style.display==="none"?"block":"none";
+ });
+ document.getElementById("calPrev").addEventListener("click",function(){calMon--;if(calMon<0){calMon=11;calYear--}renderCal()});
+ document.getElementById("calNext").addEventListener("click",function(){calMon++;if(calMon>11){calMon=0;calYear++}renderCal()});
+ document.getElementById("calGrid").addEventListener("click",function(e){
+  var c=e.target.closest(".calCell.data");if(!c)return;
+  var i=DAYS.indexOf(c.dataset.d);if(i>=0)loadDay(i);
+ });
+}
+
 function renderAll(){
  var c=document.getElementById("allCnt");
  // 涨停最快已移到展开按钮上方，始终显示，不随面板开合
@@ -289,8 +507,10 @@ document.addEventListener("click",function(e){
 });
 document.getElementById("go").addEventListener("click",function(){
  var err=document.getElementById("err");err.textContent="";
- try{var nr=parse(document.getElementById("inp").value);META={};HIST=[];SEATS={};cur="";hyf="";rows=enrich(nr);buildAgg();
-  document.getElementById("note").textContent="当前为您粘贴的数据，单位：万元。";render()}
+ try{var nr=parse(document.getElementById("inp").value);META={};SEATS={};ZT=[];cur="";hyf="";rows=enrich(nr);buildAgg();
+  state.custom=true;
+  document.getElementById("note").textContent="当前为您粘贴的数据，单位：万元。";
+  updateNav();render()}
  catch(e){err.textContent=e.message}
 });
 document.getElementById("allBtn").addEventListener("click",function(){
@@ -301,11 +521,13 @@ document.getElementById("allBtn").addEventListener("click",function(){
  render();
 });
 var init=SAMPLE;
-if(window.LHB_DATA){init=window.LHB_DATA;var age=(new Date()-new Date(window.LHB_DATE))/864e5;document.getElementById("note").textContent="数据日期："+window.LHB_DATE+"，单位：万元。"+(age>5?"（已 "+Math.floor(age)+" 天未更新，若非长假休市，请检查自动任务）":"")}
+if(window.LHB_DATA){init=window.LHB_DATA}
 document.getElementById("inp").value=init;
 document.getElementById("q").addEventListener("input",function(){qs=this.value.trim();render()});
-dropST();
-rows=enrich(parse(init));buildAgg();render();
+buildDays();
+initNav();
+if(DAYS.length)loadDay(DAYS.length-1);
+else{rows=enrich(parse(init));buildAgg();updateNav();render()}
 </script>
 </body>
 </html>
