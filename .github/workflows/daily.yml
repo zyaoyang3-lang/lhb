@@ -16,6 +16,11 @@ on:
     # 北京时间 21:05–22:35，每 30 分钟兜底（东财偶尔很晚才出数）
     - cron: "5,35 13 * * 1-5"
     - cron: "5,35 14 * * 1-5"
+  # 外部定时器（Cloudflare Worker）每 5 分钟发一次这个事件来叫醒任务。
+  # 用 repository_dispatch 而非 schedule：不依赖 GitHub 不可靠的调度队列，
+  # 也不需要 Actions 权限，且不产生任何 git 提交。
+  repository_dispatch:
+    types: [lhb-sync]
   workflow_dispatch:
     inputs:
       force:
@@ -57,7 +62,7 @@ jobs:
       - id: sync
         run: python3 probe.py
         env:
-          FORCE: ${{ github.event_name != 'schedule' || inputs.force == true }}
+          FORCE: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.force == true) }}
 
       - if: ${{ steps.sync.outputs.changed != 'false' }}
         run: |
