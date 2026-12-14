@@ -1,6 +1,6 @@
 name: 每日更新龙虎榜
 on:
-  # 推送页面代码（index.html 等）时自动部署，改完代码不用再手动找按钮。
+  # 推送页面/脚本代码时自动部署，改完代码不用再手动找按钮。
   # 只监听页面相关路径，避免每日任务自己提交 data.js/history.js 时重复触发。
   push:
     paths:
@@ -37,40 +37,37 @@ jobs:
   build:
     runs-on: ubuntu-latest
     outputs:
-      changed: ${{ steps.probe.outputs.changed }}
+      changed: ${{ steps.sync.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
 
-      # 轻量探测：只发 2 个 HTTP 请求判断数据是否已变，几秒结束。
-      # 数据没变时输出 changed=false，后面「装依赖 / 抓席位 / 提交 / 部署」全部跳过，
-      # 因此可以放心地高频触发。
-      # 只有定时任务才需要探测：数据没变就整条流水线跳过。
-      # push（改了页面代码）和手动触发都要完整重建并部署，否则新页面发不出去。
-      - id: probe
-        if: ${{ github.event_name == 'schedule' }}
-        run: |
-          python3 -m pip install --quiet requests
-          python3 probe.py
-
-      - if: ${{ steps.probe.outputs.changed != 'false' }}
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: requirements.txt
-      - if: ${{ steps.probe.outputs.changed != 'false' }}
-        run: pip install -r requirements.txt
-      - if: ${{ steps.probe.outputs.changed != 'false' }}
-        run: python fetch.py
-      - if: ${{ steps.probe.outputs.changed != 'false' }}
+      - run: pip install -r requirements.txt
+
+      # probe.py 已内含「探测 + 完整抓取 + 写 data.js/history.js + 幂等判断」，
+      # 一条命令完成全部工作，不再需要单独的 fetch.py 步骤。
+      # 数据未变时输出 changed=false 并秒退，后续提交/部署全部跳过；
+      # 数据变了则自己抓好写好，输出 changed=true。
+      # schedule 走幂等；push 和手动触发用 FORCE=true 强制完整重建，
+      # 否则改了页面代码却因数据没变而发不出去。
+      - id: sync
+        run: python3 probe.py
+        env:
+          FORCE: ${{ github.event_name != 'schedule' || inputs.force == true }}
+
+      - if: ${{ steps.sync.outputs.changed != 'false' }}
         run: |
           git config user.name "bot"
           git config user.email "bot@users.noreply.github.com"
           git add data.js history.js
           git diff --cached --quiet || (git commit -m "更新龙虎榜数据" && git push)
-      - if: ${{ steps.probe.outputs.changed != 'false' }}
+      - if: ${{ steps.sync.outputs.changed != 'false' }}
         run: mkdir -p site && cp index.html data.js history.js site/
-      - if: ${{ steps.probe.outputs.changed != 'false' }}
+      - if: ${{ steps.sync.outputs.changed != 'false' }}
         uses: actions/upload-pages-artifact@v3
         with:
           path: site

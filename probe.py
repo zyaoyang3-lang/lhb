@@ -2,6 +2,16 @@ import datetime as dt, json, os, random, re, time
 from concurrent.futures import ThreadPoolExecutor
 import akshare as ak
 
+
+def emit(changed):
+    """向工作流输出 changed 信号：false=数据未变（跳过部署），true=已更新。"""
+    msg = "changed=true" if changed else "changed=false"
+    print("探测结果：" + msg)
+    gh = os.environ.get("GITHUB_OUTPUT")
+    if gh:
+        with open(gh, "a", encoding="utf-8") as f:
+            f.write(msg + "\n")
+
 # 游资名单：[名称, [关键词组, ...]]。同一组关键词需同时出现在营业部名称里。可自行增删。
 # 增删游资时请同步修改 index.html 里的 DEFAULT_HY 与 STYLE，两处名单需保持一致。
 HY = [
@@ -133,8 +143,10 @@ if same:
             same = False
     except Exception:
         same = False
-if same:
+FORCE = os.environ.get("FORCE", "").lower() == "true"
+if same and not FORCE:
     print("数据未变化，跳过本轮更新")
+    emit(False)
     raise SystemExit(0)
 zt_out = zt if zt else pzt
 
@@ -245,3 +257,4 @@ with open("data.js", "w", encoding="utf-8") as f:
     f.write('window.LHB_DATE="%s";\nwindow.LHB_DATA=%s;\nwindow.LHB_SEATS=%s;\nwindow.LHB_META=%s;\nwindow.LHB_HY=%s;\nwindow.LHB_ZT=%s;\n' % (
         day.isoformat(), dump(csv), dump(seats), dump(meta), dump(HY), dump(zt_out)))
 print("完成：%s，共 %d 只，涨停 %d 只，历史 %d 天" % (day, len(rows), len(zt_out), len(hist)))
+emit(True)
