@@ -103,10 +103,20 @@ em.cs.both{border-color:#8b5cf6;color:#8b5cf6;cursor:help}
 .zlist{max-height:300px;overflow-y:auto;margin:0 0 20px;padding:2px 12px;border:1px solid var(--line);border-radius:6px}
 .zlist .seat:last-child{border-bottom:0}
 .zt{font-variant-numeric:tabular-nums;color:var(--up);font-weight:600;margin-right:8px}
-/* 游资动向里每只票下面列出命中的买卖营业部 */
+/* 游资动向：游资名后标营业部；每只票下面列买卖金额 */
+.hy .hydep{font-size:11px;color:var(--mute);font-weight:400;margin-left:6px}
 .hy .seatDep{font-size:11px;color:var(--mute);padding:0 0 4px;border-bottom:1px solid var(--line);line-height:1.45}
 .hy .seatDep .db{color:var(--up)}
 .hy .seatDep .ds{color:var(--down)}
+/* 搜索悬浮 + 返回顶部 */
+.bar2{position:sticky;top:0;z-index:30;background:var(--bg);padding:8px 0;margin-top:0}
+#toTop{position:fixed;right:18px;bottom:24px;z-index:40;width:42px;height:42px;border-radius:50%;padding:0;font-size:18px;box-shadow:0 2px 10px rgba(0,0,0,.25);display:none}
+/* 涨停最快 + 连板天梯两列 */
+.zgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
+.zgrid .zlist{max-height:300px}
+@media (max-width:700px){.zgrid{grid-template-columns:1fr}}
+.ladder .seat{border-bottom:1px solid var(--line)}
+.ladder .lb{margin-right:8px;font-weight:600;color:var(--up)}
 </style>
 <script src="data.js" charset="utf-8"></script>
 <script src="history.js" charset="utf-8"></script>
@@ -139,6 +149,7 @@ em.cs.both{border-color:#8b5cf6;color:#8b5cf6;cursor:help}
 <p class="tip">只统计进入买卖前五的席位；每只票下面列出该游资命中的营业部；点游资名字可筛选下方股票；风格描述来自网络整理，仅供参考。</p>
 <div class="hys" id="hys"></div>
 <div class="bar2"><input id="q" placeholder="搜索股票名…"><span id="chip"></span><span class="tip" id="qcnt"></span></div>
+<button id="toTop" type="button" title="返回顶部">↑</button>
 <h2 style="margin-top:32px">净买入前 15 / 净卖出前 15</h2>
 <p class="tip">点击股票可展开买卖前五席位。</p>
 <div id="chart"></div>
@@ -222,26 +233,33 @@ function tag(s){
 }
 function seatShort(n){return String(n).replace(/股份有限公司|有限责任公司|证券营业部/g,"")}
 // 某游资在某只票上命中的营业部（来自当日买卖前五席位）
-function hySeatLine(g,stock){
- var s=SEATS[stock];if(!s)return "";
- var b=[],sl=[],tip=[];
- ["buy","sell"].forEach(function(k){
-  (s[k]||[]).forEach(function(a){
-   if(hyName(a[0])!==g)return;
-   // a=[营业部, 买入万元, 卖出万元]，买入榜取买入额，卖出榜取卖出额
-   var amt=(k==="buy"?a[1]:a[2]);
-   if(!amt)return;
-   var nm=seatShort(a[0])+" "+fmt(amt);
-   if(k==="buy"){if(b.indexOf(nm)<0)b.push(nm)}
-   else{if(sl.indexOf(nm)<0)sl.push(nm)}
-   tip.push((k==="buy"?"买入榜 ":"卖出榜 ")+a[0]+" 买"+fmt(a[1])+" / 卖"+fmt(a[2]));
-  });
+// 某游资当日命中的营业部（去重，短名）
+function hyDepts(g){
+ var set={};
+ Object.keys(SEATS).forEach(function(st){
+  var s=SEATS[st];["buy","sell"].forEach(function(k){(s[k]||[]).forEach(function(a){
+   if(hyName(a[0])===g)set[seatShort(a[0])]=1;
+  })});
  });
- if(!b.length&&!sl.length)return "";
+ return Object.keys(set);
+}
+// 某游资在某只票上的真实买入/卖出额（从当日席位汇总）
+function hyTrade(g,stock){
+ var s=SEATS[stock];if(!s)return null;
+ var b=0,sl=0,seen={};
+ ["buy","sell"].forEach(function(k){(s[k]||[]).forEach(function(a){
+  if(hyName(a[0])!==g)return;
+  var key=a[0]+"|"+a[1]+"|"+a[2];if(seen[key])return;seen[key]=1;
+  b+=a[1];sl+=a[2];
+ })});
+ return (b||sl)?{b:b,s:sl}:null;
+}
+function hySeatLine(g,stock){
+ var t=hyTrade(g,stock);if(!t)return "";
  var out=[];
- if(b.length)out.push('<span class="db">买入 '+esc(b.join("、"))+"</span>");
- if(sl.length)out.push('<span class="ds">卖出 '+esc(sl.join("、"))+"</span>");
- return '<div class="seatDep" title="'+esc(tip.join("；"))+'">'+out.join(" · ")+"</div>";
+ if(t.b>0)out.push('<span class="db">买入 '+fmt(t.b)+"</span>");
+ if(t.s>0)out.push('<span class="ds">卖出 '+fmt(t.s)+"</span>");
+ return '<div class="seatDep">'+out.join(" · ")+"</div>";
 }
 var STYLE={"章盟主":"趋势派，偏稳健，敢用大资金主封，也做蓝筹主升浪","炒股养家":"嗅觉灵敏，擅长点火引导封板，常做一字板","赵老哥":"题材派，喜欢强势涨停板，擅长题材波段","乔帮主":"低吸派，强势股断板后低吸博弈反包，多为一日游","方新侠":"喜欢多头排列加速上涨，连续加仓锁仓，基本不做接力","作手新一":"擅长连板和高位接力","桑田路":"以打板买入为主，可锁仓做 T，常参与妖股",
 "陈小群":"新生代游资，情绪周期与龙头战法，敢于锁仓，出手精准","上塘路":"顶级节点大师，首板胜率高，擅长扫板封板，多为隔日套利","中山东路":"东南派大资金，隔日快进快出，主打 20cm 创业板与赛道龙头","佛山系":"佛山无影脚，硬板缔造者，常独食封涨停，次日高开套利","小鳄鱼":"新生代 90 后游资，手法彪悍，偏好趋势容量票，常与机构合力","欢乐海岸":"老牌顶级游资，善锁仓造妖，主打人气龙头与波段主升","余哥":"95 后游资，擅长机构游资合力大妖股，常在高位上榜","呼家楼":"近年最强多头之一，席位溢价高，偏好主线龙头重仓主封","92科比":"淘股吧知名选手，精通各类短线手法，打板与低吸兼备","六一中路":"擅长人气股接力与情绪拐点，近年上榜频次居前","上海超短帮":"老牌超短资金，快进快出，偏好次新与题材首板","深南哥":"金田路老牌游资，偏好高位强势股与主升浪接力","著名刺客":"首板与低位潜伏见长，擅长事件驱动与题材挖掘","北京炒家":"打首板战法代表，高频小仓位，靠胜率累积复利","消闲派":"新生代活跃资金，偏好题材龙头与跌停反核博弈","宁波解放南":"宁波敢死队发源席位，老牌打板资金，历史席位仅供参考","北京知春路":"活跃于人气题材股，常见大额分歧博弈"};
@@ -304,7 +322,9 @@ function hyView(){
  el.innerHTML=HY.map(function(g){
   var name=g[0],o=HYAGG[name]||{},hd=HYD[name]||{};
   var ks=Object.keys(o).sort(function(x,y){return Math.abs((o[y].net!=null?o[y].net:o[y].b-o[y].s))-Math.abs((o[x].net!=null?o[x].net:o[x].b-o[x].s))});
-  return '<div class="hy"><b data-hy="'+esc(name)+'" style="cursor:pointer">'+esc(name)+(hyf===name?" ✓":"")+'</b><div class="tip">'+esc(STYLE[name]||"")+"</div>"+(ks.length?ks.map(function(k){
+  var deps=hyDepts(name);
+  var depTag=deps.length?'<span class="hydep" title="'+esc(deps.join(" / "))+'">'+esc(deps.join("、"))+"</span>":"";
+  return '<div class="hy"><b data-hy="'+esc(name)+'" style="cursor:pointer">'+esc(name)+(hyf===name?" ✓":"")+'</b>'+depTag+'<div class="tip">'+esc(STYLE[name]||"")+"</div>"+(ks.length?ks.map(function(k){
    var n=o[k].net!=null?o[k].net:o[k].b-o[k].s,c=hyStreak(name,k,n);
    // 连续同向操作标记
    var mk=c>=2?'<em class="cs '+(n>=0?"up":"down")+'">'+(n>=0?"连续买入 ":"连续卖出 ")+c+" 天</em>":"";
@@ -333,7 +353,13 @@ function info(n){
 function detail(n){
  var s=SEATS[n];
  if(!s)return '<div class="detail">'+info(n)+'<span class="empty">暂无席位明细（该股取数失败，或交易所未公布）</span></div>';
- return '<div class="detail">'+info(n)+list("买入前五",s.buy,1)+list("卖出前五",s.sell,2)+"</div>";
+ // 买卖榜数据里每条目都同时带买额/卖额，直接取前5会两边重复。
+ // 正确口径：买入前五=买额>0 按买额降序；卖出前五=卖额>0 按卖额降序。
+ var all=(s.buy||[]).concat(s.sell||[]);
+ var dedup={};all.forEach(function(a){dedup[a[0]+"|"+a[1]+"|"+a[2]]=a});all=Object.keys(dedup).map(function(k){return dedup[k]});
+ var buys=all.filter(function(a){return a[1]>0}).sort(function(x,y){return y[1]-x[1]}).slice(0,5);
+ var sells=all.filter(function(a){return a[2]>0}).sort(function(x,y){return y[2]-x[2]}).slice(0,5);
+ return '<div class="detail">'+info(n)+list("买入前五",buys,1)+list("卖出前五",sells,2)+"</div>";
 }
 function parse(t){
  var o=[];
@@ -362,10 +388,18 @@ function ztList(){
 }
 function ztHtml(){
  var z=ztList();
- if(!z.length)return qs?'<h3>涨停最快</h3><p class="tip">没有匹配「'+esc(qs)+'」的涨停股。</p>':"";
- return '<h3>涨停最快</h3><p class="tip">按首次封板时间升序，仅当日收盘涨停的非 ST 股，共 '+z.length+' 只'+(qs?'（已按搜索过滤）':'')+'。</p><div class="zlist">'+z.map(function(a){
+ if(!z.length)return qs?'<h3>涨停最快 / 连板天梯</h3><p class="tip">没有匹配「'+esc(qs)+'」的涨停股。</p>':"";
+ // 涨停最快：按封板时间升序
+ var fast=z.map(function(a){
   return '<div class="seat"><span class="sn"><b class="zt">'+esc(fmtT(a[1]))+"</b>"+esc(a[0])+'</span><span class="sv">'+(a[2]>1?a[2]+" 连板":"首板")+"</span></div>";
- }).join("")+"</div>";
+ }).join("");
+ // 连板天梯：按连板数分组，从高到低
+ var byB={};z.forEach(function(a){var n=a[2]>1?a[2]:1;(byB[n]=byB[n]||[]).push(a[0])});
+ var nums=Object.keys(byB).map(Number).sort(function(x,y){return y-x});
+ var ladder=nums.map(function(n){
+  return '<div class="seat"><span class="sn"><b class="lb">'+(n>1?n+" 连板":"首板")+"</b>"+esc(byB[n].join("、"))+'</span><span class="sv">'+byB[n].length+" 只</span></div>";
+ }).join("");
+ return '<div class="zgrid"><div><h3>涨停最快</h3><p class="tip">按封板时间升序，共 '+z.length+' 只'+(qs?'（已过滤）':'')+'。</p><div class="zlist">'+fast+'</div></div><div><h3>连板天梯</h3><p class="tip">按连板高度分组，从高到低。</p><div class="zlist ladder">'+ladder+"</div></div></div>";
 }
 // ---- 日期切换：按选中日期还原完整数据 ----
 function loadDay(idx){
@@ -547,6 +581,13 @@ document.getElementById("allBtn").addEventListener("click",function(){
  this.setAttribute("aria-expanded",allOpen?"true":"false");
  render();
 });
+// 返回顶部：滚动一段距离后出现
+(function(){
+ var btn=document.getElementById("toTop");
+ function toggle(){btn.style.display=window.scrollY>300?"block":"none"}
+ window.addEventListener("scroll",toggle,{passive:true});toggle();
+ btn.addEventListener("click",function(){window.scrollTo({top:0,behavior:"smooth"})});
+})();
 var init=SAMPLE;
 if(window.LHB_DATA){init=window.LHB_DATA}
 document.getElementById("inp").value=init;
