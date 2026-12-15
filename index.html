@@ -121,6 +121,61 @@ em.cs.both{border-color:#8b5cf6;color:#8b5cf6;cursor:help}
 @media (max-width:700px){.zgrid{gap:0 12px}.zgrid h3{font-size:13px}.zgrid .tip{font-size:11px}.zlist{padding:2px 6px}.zgrid .seat{font-size:12px}}
 .ladder .seat{border-bottom:1px solid var(--line)}
 .ladder .lb{margin-right:8px;font-weight:600;color:var(--up)}
+/* ===== 游资详情视图（内嵌单文件，避免额外文件 404） ===== */
+#hyPage{position:fixed;inset:0;z-index:999;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;display:none}
+#hyPage.on{display:block}
+#hyPage .hpWrap{max-width:900px;margin:0 auto;padding:20px 16px 56px}
+#hyPage .top{font-size:13px;margin-bottom:14px}
+#hyPage .top a{color:var(--mute);text-decoration:none;cursor:pointer}
+#hyPage .top a:hover{text-decoration:underline}
+#hyPage h1{font-size:22px;margin:0 0 2px}
+#hyPage .hpSub{margin:0 0 16px;font-size:13px;color:var(--mute)}
+#hyPage .hpStats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+#hyPage .hpStat{background:var(--panel);border-radius:8px;padding:10px 12px;min-width:0}
+#hyPage .hpStat b{display:block;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hyPage .hpStat span{font-size:12px;color:var(--mute)}
+#hyPage .up{color:var(--up)}#hyPage .down{color:var(--down)}
+#hyPage .hpChartBox{background:var(--panel);border-radius:8px;padding:12px 12px 6px;margin-bottom:18px}
+#hyPage .hpChartHead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+#hyPage .hpChartHead b{font-size:14px}
+#hyPage .hpRanges{display:flex;gap:6px}
+#hyPage .hpRanges button{font:inherit;font-size:12px;padding:3px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
+#hyPage .hpRanges button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+#hpChart svg{width:100%;height:auto;display:block}
+#hpChart .bu{fill:var(--up)}
+#hpChart .bd{fill:var(--down)}
+#hyPage .hpLegend{font-size:11px;color:var(--mute);text-align:center;margin:2px 0 4px}
+#hyPage .hpDay{margin-bottom:18px}
+#hyPage .hpDayHead{display:flex;align-items:baseline;gap:10px;padding:6px 0;border-bottom:2px solid var(--fg);font-variant-numeric:tabular-nums;flex-wrap:wrap}
+#hyPage .hpDayHead .ddate{font-size:15px;font-weight:700}
+#hyPage .hpDayHead .dweek{font-size:12px;color:var(--mute)}
+#hyPage .hpDayHead .dsum{margin-left:auto;font-size:13px;font-weight:600}
+#hyPage .hpOps{border:1px solid var(--line);border-top:0;border-radius:0 0 8px 8px;padding:0 10px}
+#hyPage .hpOpHead,#hyPage .hpOp{display:grid;grid-template-columns:minmax(0,1.5fr) 140px 120px;gap:4px 10px;align-items:center}
+#hyPage .hpOpHead{padding:6px 0;font-size:11px;color:var(--mute);border-bottom:1px solid var(--line)}
+#hyPage .hpOpHead span:nth-child(2),#hyPage .hpOpHead span:nth-child(3){text-align:right}
+#hyPage .hpOp{padding:9px 0;border-bottom:1px solid var(--line)}
+#hyPage .hpOp:last-child{border-bottom:0}
+#hyPage .hpStk{min-width:0}
+#hyPage .hpStk b{font-size:14px}
+#hyPage .hpStk .pct{font-size:11px;margin-left:6px;font-variant-numeric:tabular-nums}
+#hyPage .hpStk .hpDep{font-size:11px;color:var(--mute);line-height:1.45;margin-top:2px;word-break:break-all}
+#hyPage .hpBs{display:flex;flex-direction:column;align-items:flex-end;font-size:12px;font-variant-numeric:tabular-nums;line-height:1.45;text-align:right}
+#hyPage .hpBs .db{color:var(--up)}
+#hyPage .hpBs .ds{color:var(--down)}
+#hyPage .hpNet{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;font-size:14px}
+#hyPage .tag{display:inline-block;font-style:normal;font-size:10px;padding:0 5px;border-radius:8px;border:1px solid #8b5cf6;color:#8b5cf6;margin-left:5px;vertical-align:middle}
+#hyPage .hpEmpty{color:var(--mute);padding:28px 0;text-align:center}
+@media (max-width:620px){
+ #hyPage .hpStats{grid-template-columns:repeat(2,1fr)}
+ #hyPage .hpStat b{font-size:16px}
+ #hyPage .hpOpHead{display:none}
+ #hyPage .hpOp{grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;padding:10px 0}
+ #hyPage .hpStk{grid-column:1;grid-row:1}
+ #hyPage .hpNet{grid-column:2;grid-row:1;white-space:nowrap}
+ #hyPage .hpBs{grid-column:1/-1;grid-row:2;flex-direction:row;gap:14px;align-items:center;text-align:left;justify-content:flex-start}
+ #hyPage .hpOps{padding:0 8px}
+}
 </style>
 <script src="data.js" charset="utf-8"></script>
 <script src="history.js" charset="utf-8"></script>
@@ -174,6 +229,7 @@ em.cs.both{border-color:#8b5cf6;color:#8b5cf6;cursor:help}
 <button id="go">更新图表</button><span class="err" id="err"></span></details>
 <div class="credit bot">© @jaay</div>
 </main>
+<div id="hyPage" aria-hidden="true"></div>
 <script>
 var SAMPLE="示例股票A,32500,8200\n示例股票B,21800,12400\n示例股票C,15600,3100\n示例股票D,9800,11200\n示例股票E,7400,15900\n示例股票F,12100,12600\n示例股票G,5200,21300";
 // 游资名单（需与 fetch.py 的 HY 保持一致）：[名称, [关键词组, ...]]，同一组关键词需同时出现在营业部名称里
@@ -593,7 +649,7 @@ document.addEventListener("click",function(e){
  var th=e.target.closest("th");
  if(th){var k=th.dataset.k;if(sortK===k)sortDir=-sortDir;else{sortK=k;sortDir=k==="name"?1:-1}render();return}
  if(e.target.closest("[data-clr]")){hyf="";render();return}
- var hgo=e.target.closest("[data-hygo]");if(hgo){location.href="hy.html?n="+encodeURIComponent(hgo.dataset.hygo);return}
+ var hgo=e.target.closest("[data-hygo]");if(hgo){location.hash="hy="+encodeURIComponent(hgo.dataset.hygo);return}
  var hb=e.target.closest("[data-hy]");if(hb){hyf=hyf===hb.dataset.hy?"":hb.dataset.hy;render();return}
  if(e.target.closest(".detail"))return;
  var el=e.target.closest("[data-n]");
@@ -629,6 +685,175 @@ buildDays();
 initNav();
 if(DAYS.length)loadDay(DAYS.length-1);
 else{rows=enrich(parse(init));buildAgg();updateNav();render()}
+
+/* ===== 游资详情视图：与首页同在一个文件，点击游资名切换，路由 #hy=名称 ===== */
+(function(){
+ var page=document.getElementById("hyPage");
+ if(!page)return;
+ var G="",CACHE={},RANGE=20;
+ var MY_DOW=["周日","周一","周二","周三","周四","周五","周六"];
+ function isSTx(n){return /^(?:\*?ST|S\*?ST)/.test(String(n).replace(/[\s\u3000]/g,"").toUpperCase())}
+ function seatShortx(n){return String(n).replace(/股份有限公司|有限责任公司|证券营业部/g,"")}
+ function fmtAx(n){n=Math.abs(n);return n>=10000?(n/10000).toFixed(1)+"亿":Math.round(n)+"万"}
+ function hashName(){
+  var h=location.hash||"";
+  var m=/^#hy=([^&]*)/.exec(h);
+  if(!m)return "";
+  if(!m[1])return "";
+  try{return decodeURIComponent(m[1])}catch(e){return ""}
+ }
+ var RECS={};
+ HIST.forEach(function(x){if(x&&x.d)RECS[x.d]=x});
+ if(LATEST.d&&!RECS[LATEST.d])RECS[LATEST.d]={d:LATEST.d};
+ var HDAYS=Object.keys(RECS).sort();
+ function dayData(d){
+  if(CACHE[d])return CACHE[d];
+  var rec=RECS[d]||{},isLatest=(d===LATEST.d);
+  var seats=isLatest?LATEST.seats:(rec.sd||{});
+  var stocks={};
+  Object.keys(seats).forEach(function(stock){
+   if(isSTx(stock))return;
+   var s=seats[stock]||{},seen={};
+   ["buy","sell"].forEach(function(k){(s[k]||[]).forEach(function(a){
+    if(hyName(a[0])!==G)return;
+    var o=stocks[stock]=stocks[stock]||{name:stock,b:0,s:0,net:0,deps:{},inBuy:false,inSell:false};
+    if(k==="buy")o.inBuy=true;else o.inSell=true;
+    var key=a[0]+"|"+a[1]+"|"+a[2];
+    if(seen[key])return;seen[key]=1;
+    o.b+=a[1];o.s+=a[2];o.net=o.b-o.s;
+    var dd=o.deps[a[0]]=o.deps[a[0]]||{n:seatShortx(a[0]),full:a[0],b:0,s:0};
+    dd.b+=a[1];dd.s+=a[2];
+   })});
+  });
+  if(!isLatest&&rec.h&&rec.h[G]){
+   Object.keys(rec.h[G]).forEach(function(stock){
+    if(stocks[stock]||isSTx(stock))return;
+    var n=rec.h[G][stock];
+    stocks[stock]={name:stock,b:Math.max(n,0),s:Math.max(-n,0),net:n,deps:{},inBuy:false,inSell:false};
+   });
+  }
+  var pct={};
+  if(isLatest){Object.keys(LATEST.meta||{}).forEach(function(nm){var m=LATEST.meta[nm];if(m&&m.p!=null)pct[nm]=m.p})}
+  else if(rec.r){rec.r.forEach(function(r){if(r&&r[3]!=null)pct[r[0]]=r[3]})}
+  var arr=Object.keys(stocks).map(function(k){
+   var o=stocks[k];
+   o.deps=Object.keys(o.deps).map(function(x){return o.deps[x]});
+   o.pct=pct[k];
+   o.zuoT=o.inBuy&&o.inSell;
+   return o;
+  });
+  arr.sort(function(a,b){return Math.abs(b.net)-Math.abs(a.net)});
+  var tot=0;arr.forEach(function(o){tot+=o.net});
+  var out={d:d,stocks:arr,totalNet:tot};
+  CACHE[d]=out;return out;
+ }
+ function renderStats(){
+  var days=HDAYS.map(dayData),active=days.filter(function(x){return x.stocks.length});
+  var tot=0;active.forEach(function(x){tot+=x.totalNet});
+  var uniq={};active.forEach(function(x){x.stocks.forEach(function(o){uniq[o.name]=1})});
+  var last=days.length?days[days.length-1]:null;
+  var hasLast=last&&last.stocks.length;
+  var el=document.getElementById("hpStats");
+  if(!el)return;
+  el.innerHTML='<div class="hpStat"><b class="'+(hasLast&&last.totalNet>=0?"up":"down")+'">'+(hasLast?((last.totalNet>=0?"+":"-")+fmt(Math.abs(last.totalNet))):"—")+'</b><span>最新日 '+(HDAYS.length?esc(HDAYS[HDAYS.length-1]):"")+' 净买入</span></div>'
+  +'<div class="hpStat"><b class="'+(tot>=0?"up":"down")+'">'+(tot>=0?"+":"-")+fmt(Math.abs(tot))+'</b><span>近'+HDAYS.length+'日累计净买入</span></div>'
+  +'<div class="hpStat"><b>'+active.length+'</b><span>上榜天数</span></div>'
+  +'<div class="hpStat"><b>'+Object.keys(uniq).length+'</b><span>操作股票数</span></div>';
+ }
+ function renderChart(range){
+  var days=HDAYS;
+  if(range&&range<days.length)days=days.slice(-range);
+  var vals=days.map(function(d){return dayData(d).totalNet});
+  var mx=1;vals.forEach(function(v){if(Math.abs(v)>mx)mx=Math.abs(v)});
+  var W=720,H=190,PL=56,PR=10,PT=14,PB=24;
+  var cw=(W-PL-PR)/Math.max(days.length,1);
+  var mid=PT+(H-PT-PB)/2,hmax=(H-PT-PB)/2;
+  var s='<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg">';
+  s+='<line x1="'+PL+'" y1="'+mid+'" x2="'+(W-PR)+'" y2="'+mid+'" stroke="currentColor" stroke-opacity=".2"/>';
+  s+='<text x="'+(PL-6)+'" y="'+(PT+9)+'" text-anchor="end" font-size="11" fill="currentColor" opacity=".55">'+fmtAx(mx)+'</text>';
+  s+='<text x="'+(PL-6)+'" y="'+(mid+4)+'" text-anchor="end" font-size="11" fill="currentColor" opacity=".55">0</text>';
+  s+='<text x="'+(PL-6)+'" y="'+(H-PB)+'" text-anchor="end" font-size="11" fill="currentColor" opacity=".55">-'+fmtAx(mx)+'</text>';
+  days.forEach(function(d,i){
+   var v=vals[i];if(!v)return;
+   var bh=Math.max(1,Math.abs(v)/mx*hmax);
+   var bw=Math.max(2,cw*0.62),bx=PL+cw*i+(cw-bw)/2;
+   var y=v>=0?mid-bh:mid;
+   s+='<rect x="'+bx.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+bh.toFixed(1)+'" rx="1" class="'+(v>=0?"bu":"bd")+'"><title>'+d+' 净'+(v>=0?"买入 ":"卖出 ")+fmt(Math.abs(v))+'</title></rect>';
+  });
+  var step=Math.max(1,Math.ceil(days.length/7));
+  days.forEach(function(d,i){
+   if(i%step!==0)return;
+   var cx=PL+cw*(i+0.5);
+   s+='<text x="'+cx.toFixed(1)+'" y="'+(H-6)+'" text-anchor="middle" font-size="10" fill="currentColor" opacity=".55">'+d.slice(5)+'</text>';
+  });
+  s+='</svg>';
+  document.getElementById("hpChart").innerHTML=s;
+ }
+ function renderList(){
+  var el=document.getElementById("hpList");
+  var act=HDAYS.slice().reverse().filter(function(d){return dayData(d).stocks.length});
+  if(!act.length){el.innerHTML='<div class="hpEmpty">该游资暂无操作记录</div>';return}
+  el.innerHTML=act.map(function(d){
+   var dd=dayData(d),dow=MY_DOW[new Date(d+"T00:00:00").getDay()];
+   var h='<div class="hpDay"><div class="hpDayHead"><span class="ddate">'+d+'</span><span class="dweek">'+dow+'</span><span class="dsum '+(dd.totalNet>=0?"up":"down")+'">当日净'+(dd.totalNet>0?"买入 ":dd.totalNet<0?"卖出 ":"额 ")+fmt(Math.abs(dd.totalNet))+'</span></div>';
+   h+='<div class="hpOps"><div class="hpOpHead"><span>股票 / 营业部</span><span>买入 / 卖出</span><span>净买入</span></div>';
+   h+=dd.stocks.map(function(o){
+    var deps=o.deps.map(function(x){return x.n}).join("、");
+    var fullTip=o.deps.map(function(x){return x.full}).join(" / ");
+    var pctTxt=o.pct!=null?'<span class="pct '+(o.pct>=0?"up":"down")+'">'+(o.pct>0?"+":"")+Number(o.pct).toFixed(2)+"%</span>":"";
+    return '<div class="hpOp"><div class="hpStk"><b>'+esc(o.name)+'</b>'+pctTxt+(o.zuoT?'<span class="tag">做T</span>':'')+'<div class="hpDep" title="'+esc(fullTip)+'">'+esc(deps||"—")+'</div></div>'
+     +'<div class="hpBs"><span class="db">买入 '+fmt(o.b)+'</span><span class="ds">卖出 '+fmt(o.s)+'</span></div>'
+     +'<div class="hpNet '+(o.net>=0?"up":"down")+'">'+(o.net>=0?"+":"-")+fmt(Math.abs(o.net))+'</div></div>';
+   }).join("");
+   return h+'</div></div>';
+  }).join("");
+ }
+ function paint(){
+  page.innerHTML='<div class="hpWrap">'
+   +'<div class="top"><a id="hpBack" href="#">← 返回龙虎榜</a></div>'
+   +'<h1 id="hpTitle"></h1><p class="hpSub" id="hpStyle"></p>'
+   +'<div class="hpStats" id="hpStats"></div>'
+   +'<div class="hpChartBox" id="hpChartBox"><div class="hpChartHead"><b>每日净买入</b><div class="hpRanges" id="hpRanges"><button type="button" data-r="5">近5日</button><button type="button" data-r="20" class="on">近20日</button><button type="button" data-r="60">近60日</button></div></div><div id="hpChart"></div><div class="hpLegend">红=当日净买入，绿=当日净卖出；悬浮/点按柱条看当天金额</div></div>'
+   +'<div id="hpList"></div>'
+   +'</div>';
+  document.getElementById("hpBack").addEventListener("click",function(e){e.preventDefault();if(history.length>1)history.back();else location.hash=""});
+  var btns=document.getElementById("hpRanges").querySelectorAll("button");
+  [].forEach.call(btns,function(b){b.addEventListener("click",function(){
+   [].forEach.call(btns,function(x){x.classList.remove("on")});b.classList.add("on");
+   RANGE=Number(b.dataset.r);renderChart(RANGE);
+  })});
+  document.getElementById("hpTitle").textContent=G;
+  document.getElementById("hpStyle").textContent=STYLE[G]||"";
+  renderStats();renderChart(RANGE);renderList();
+ }
+ function show(name){
+  page.classList.add("on");page.setAttribute("aria-hidden","false");
+  document.documentElement.style.overflow="hidden";document.body.style.overflow="hidden";
+  page.scrollTop=0;
+  if(name!==G||!document.getElementById("hpTitle")){
+   G=name;CACHE={};paint();
+  }
+  if(window)window.scrollTo(0,0);
+ }
+ function hide(){
+  page.classList.remove("on");page.setAttribute("aria-hidden","true");
+  page.innerHTML="";
+  document.documentElement.style.overflow="";document.body.style.overflow="";
+  G="";CACHE={};
+ }
+ function sync(){
+  var n=hashName();
+  if(n)show(n);else if(page.classList.contains("on"))hide();
+ }
+ window.addEventListener("hashchange",function(){
+  var n=hashName();
+  if(n)show(n);else if(page.classList.contains("on"))hide();
+ });
+ document.addEventListener("keydown",function(e){
+  if(e.key==="Escape"&&page.classList.contains("on")){if(history.length>1)history.back();else location.hash=""}
+ });
+ sync();
+})();
 </script>
 </body>
 </html>
