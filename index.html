@@ -105,7 +105,11 @@ em.cs.both{border-color:#8b5cf6;color:#8b5cf6;cursor:help}
 .zt{font-variant-numeric:tabular-nums;color:var(--up);font-weight:600;margin-right:8px}
 /* 游资动向：游资名后标营业部；每只票下面列买卖金额 */
 .hy .hydep{font-size:11px;color:var(--mute);font-weight:400;margin-left:6px}
+.hy .hyname{cursor:pointer}
+.hy .hyname:hover{text-decoration:underline}
+.hy .hyf{font-size:11px;color:var(--mute);cursor:pointer;margin-left:6px;text-decoration:underline}
 .hy .seatDep{font-size:11px;color:var(--mute);padding:0 0 4px;border-bottom:1px solid var(--line);line-height:1.45}
+.hy .seatDep .dname{color:var(--fg);opacity:.75}
 .hy .seatDep .db{color:var(--up)}
 .hy .seatDep .ds{color:var(--down)}
 /* 搜索悬浮 + 返回顶部 */
@@ -200,7 +204,7 @@ var DEFAULT_HY=[
  ["北京知春路", [["国泰","北京","知春路"]]]
 ];
 var HY=(window.LHB_HY&&window.LHB_HY.length>=DEFAULT_HY.length)?window.LHB_HY:DEFAULT_HY;
-var rows=[],sortK="net",sortDir=-1,cur="",SEATS={},META={},ZT=[],qs="",hyf="",HYAGG={},HYD={},allOpen=false;
+var rows=[],sortK="net",sortDir=-1,cur="",SEATS={},META={},ZT=[],qs="",hyf="",HYAGG={},HYD={},HYDEPS={},allOpen=false;
 var HIST=window.LHB_HIST||[];          // 历史（新结构：{d,r,z,h}）
 var LATEST={d:window.LHB_DATE||"",data:window.LHB_DATA||"",seats:window.LHB_SEATS||{},meta:window.LHB_META||{},zt:window.LHB_ZT||[]};
 // 统一的时间轴：历史日期 + 最新日期（去重、升序）。每一天都能还原出完整数据。
@@ -255,31 +259,57 @@ function hyTrade(g,stock){
  return (b||sl)?{b:b,s:sl}:null;
 }
 function hySeatLine(g,stock){
- var t=hyTrade(g,stock);if(!t)return "";
+ var o=HYAGG[g]&&HYAGG[g][stock];if(!o)return "";
+ var dl=(HYDEPS[g]&&HYDEPS[g][stock])||[];
  var out=[];
- if(t.b>0)out.push('<span class="db">买入 '+fmt(t.b)+"</span>");
- if(t.s>0)out.push('<span class="ds">卖出 '+fmt(t.s)+"</span>");
- return '<div class="seatDep">'+out.join(" · ")+"</div>";
+ if(o.b>0)out.push('<span class="db">买入 '+fmt(o.b)+"</span>");
+ if(o.s>0)out.push('<span class="ds">卖出 '+fmt(o.s)+"</span>");
+ if(!out.length)return "";
+ var dn=dl.map(function(d){return d.n}).join("、");
+ var dtip=dl.map(function(d){return d.full+" 买"+fmt(d.b)+" / 卖"+fmt(d.s)}).join("；");
+ return '<div class="seatDep">'+(dn?'<span class="dname" title="'+esc(dtip)+'">'+esc(dn)+"</span> ":"")+out.join(" · ")+"</div>";
 }
 var STYLE={"章盟主":"趋势派，偏稳健，敢用大资金主封，也做蓝筹主升浪","炒股养家":"嗅觉灵敏，擅长点火引导封板，常做一字板","赵老哥":"题材派，喜欢强势涨停板，擅长题材波段","乔帮主":"低吸派，强势股断板后低吸博弈反包，多为一日游","方新侠":"喜欢多头排列加速上涨，连续加仓锁仓，基本不做接力","作手新一":"擅长连板和高位接力","桑田路":"以打板买入为主，可锁仓做 T，常参与妖股",
 "陈小群":"新生代游资，情绪周期与龙头战法，敢于锁仓，出手精准","上塘路":"顶级节点大师，首板胜率高，擅长扫板封板，多为隔日套利","中山东路":"东南派大资金，隔日快进快出，主打 20cm 创业板与赛道龙头","佛山系":"佛山无影脚，硬板缔造者，常独食封涨停，次日高开套利","小鳄鱼":"新生代 90 后游资，手法彪悍，偏好趋势容量票，常与机构合力","欢乐海岸":"老牌顶级游资，善锁仓造妖，主打人气龙头与波段主升","余哥":"95 后游资，擅长机构游资合力大妖股，常在高位上榜","呼家楼":"近年最强多头之一，席位溢价高，偏好主线龙头重仓主封","92科比":"淘股吧知名选手，精通各类短线手法，打板与低吸兼备","六一中路":"擅长人气股接力与情绪拐点，近年上榜频次居前","上海超短帮":"老牌超短资金，快进快出，偏好次新与题材首板","深南哥":"金田路老牌游资，偏好高位强势股与主升浪接力","著名刺客":"首板与低位潜伏见长，擅长事件驱动与题材挖掘","北京炒家":"打首板战法代表，高频小仓位，靠胜率累积复利","消闲派":"新生代活跃资金，偏好题材龙头与跌停反核博弈","宁波解放南":"宁波敢死队发源席位，老牌打板资金，历史席位仅供参考","北京知春路":"活跃于人气题材股，常见大额分歧博弈"};
 function buildAgg(hData,hdData){
- HYAGG={};HYD=hdData||{};
- if(hData){  // 历史日期：直接用已算好的游资净额 h，无需席位明细
+ // 统一从当日席位明细还原游资买卖额：最新日 SEATS 来自 data.js，历史日来自 rec.sd。
+ // 同一营业部可能同时出现在买入榜与卖出榜（同一行数据重复），按 席位+买额+卖额 去重，避免重复计。
+ HYAGG={};HYDEPS={};HYD={};
+ var bs={},ss={};
+ Object.keys(SEATS).forEach(function(stock){
+  var s=SEATS[stock]||{},seen={},sideSeen={buy:{},sell:{}};
+  ["buy","sell"].forEach(function(k){(s[k]||[]).forEach(function(a){
+   var g=hyName(a[0]);if(!g)return;
+   var key=a[0]+"|"+a[1]+"|"+a[2];
+   if(!sideSeen[k][key]){  // 做T判定：分别累加买入榜/卖出榜的净额
+    sideSeen[k][key]=1;
+    if(k==="buy")bs[g+">"+stock]=(bs[g+">"+stock]||0)+(a[1]-a[2]);
+    else ss[g+">"+stock]=(ss[g+">"+stock]||0)+(a[1]-a[2]);
+   }
+   if(seen[key])return;seen[key]=1;
+   var o=HYAGG[g]=HYAGG[g]||{},t=o[stock]=o[stock]||{b:0,s:0,net:0};
+   t.b+=a[1];t.s+=a[2];t.net=t.b-t.s;
+   var pd=HYDEPS[g]=HYDEPS[g]||{},dl=pd[stock]=pd[stock]||[];
+   var d=null;
+   for(var i=0;i<dl.length;i++)if(dl[i].full===a[0]){d=dl[i];break}
+   if(!d){d={n:seatShort(a[0]),full:a[0],b:0,s:0};dl.push(d)}
+   d.b+=a[1];d.s+=a[2];
+  })});
+ });
+ if(hData){  // 历史兜底：席位里算不出的，用已算好的净额补
   Object.keys(hData).forEach(function(g){
-   HYAGG[g]=HYAGG[g]||{};
    Object.keys(hData[g]).forEach(function(stock){
+    if(HYAGG[g]&&HYAGG[g][stock])return;
+    if(isST(stock))return;
     var n=hData[g][stock];
-    HYAGG[g][stock]={b:Math.max(n,0),s:Math.max(-n,0),net:n};
+    (HYAGG[g]=HYAGG[g]||{})[stock]={b:Math.max(n,0),s:Math.max(-n,0),net:n};
    });
   });
-  return;
  }
- Object.keys(SEATS).forEach(function(stock){var seen={};
-  ["buy","sell"].forEach(function(k){(SEATS[stock][k]||[]).forEach(function(a){
-   if(seen[a[0]])return;seen[a[0]]=1;
-   var g=hyName(a[0]);if(!g)return;
-   var o=HYAGG[g]=HYAGG[g]||{},t=o[stock]=o[stock]||{b:0,s:0};t.b+=a[1];t.s+=a[2];t.net=t.b-t.s})})});
+ Object.keys(bs).forEach(function(key){if(ss[key]!=null&&bs[key]>0&&ss[key]<0){
+  var p=key.split(">");(HYD[p[0]]=HYD[p[0]]||{})[p[1]]=[Math.round(bs[key]),Math.round(ss[key])];
+ }});
+ if(hdData&&!Object.keys(HYD).length)Object.keys(hdData).forEach(function(g){HYD[g]=hdData[g]});
 }
 function dayDate(i){return DAYS[i]||""}
 // 某股票在指定日期是否上榜（兼容新 r 结构和旧 s 结构）
@@ -318,13 +348,15 @@ function nv(x){return x==null?-1e9:x}
 function visible(r){return (!qs||r.name.indexOf(qs)>=0)&&(!hyf||!!(HYAGG[hyf]&&HYAGG[hyf][r.name]))}
 function hyView(){
  var el=document.getElementById("hys");
- if(!Object.keys(HYAGG).length){el.innerHTML='<div class="tip">当前数据没有席位明细。</div>';return}
- el.innerHTML=HY.map(function(g){
+ // 只展示当日有操作的游资，未上榜的不显示
+ var act=HY.filter(function(g){var o=HYAGG[g[0]];return o&&Object.keys(o).length});
+ if(!act.length){el.innerHTML='<div class="tip">当前数据没有席位明细。</div>';return}
+ el.innerHTML=act.map(function(g){
   var name=g[0],o=HYAGG[name]||{},hd=HYD[name]||{};
   var ks=Object.keys(o).sort(function(x,y){return Math.abs((o[y].net!=null?o[y].net:o[y].b-o[y].s))-Math.abs((o[x].net!=null?o[x].net:o[x].b-o[x].s))});
   var deps=hyDepts(name);
   var depTag=deps.length?'<span class="hydep" title="'+esc(deps.join(" / "))+'">'+esc(deps.join("、"))+"</span>":"";
-  return '<div class="hy"><b data-hy="'+esc(name)+'" style="cursor:pointer">'+esc(name)+(hyf===name?" ✓":"")+'</b>'+depTag+'<div class="tip">'+esc(STYLE[name]||"")+"</div>"+(ks.length?ks.map(function(k){
+  return '<div class="hy"><b class="hyname" data-hygo="'+esc(name)+'" title="点击查看该游资每日操作">'+esc(name)+'</b>'+depTag+'<div class="tip">'+esc(STYLE[name]||"")+' <span class="hyf" data-hy="'+esc(name)+'">'+(hyf===name?"✓ 已筛选（点此取消）":"只看其股票")+'</span></div>'+(ks.length?ks.map(function(k){
    var n=o[k].net!=null?o[k].net:o[k].b-o[k].s,c=hyStreak(name,k,n);
    // 连续同向操作标记
    var mk=c>=2?'<em class="cs '+(n>=0?"up":"down")+'">'+(n>=0?"连续买入 ":"连续卖出 ")+c+" 天</em>":"";
@@ -561,6 +593,7 @@ document.addEventListener("click",function(e){
  var th=e.target.closest("th");
  if(th){var k=th.dataset.k;if(sortK===k)sortDir=-sortDir;else{sortK=k;sortDir=k==="name"?1:-1}render();return}
  if(e.target.closest("[data-clr]")){hyf="";render();return}
+ var hgo=e.target.closest("[data-hygo]");if(hgo){location.href="hy.html?n="+encodeURIComponent(hgo.dataset.hygo);return}
  var hb=e.target.closest("[data-hy]");if(hb){hyf=hyf===hb.dataset.hy?"":hb.dataset.hy;render();return}
  if(e.target.closest(".detail"))return;
  var el=e.target.closest("[data-n]");

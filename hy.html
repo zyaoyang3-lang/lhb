@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>游资详情 · 龙虎榜</title>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--mute:#6b7280;--line:#e5e7eb;--up:#d83a3a;--down:#1f9d55;--panel:#f6f7f9}
+@media (prefers-color-scheme:dark){:root{--bg:#16181c;--fg:#eceef1;--mute:#9aa1ad;--line:#2a2e35;--up:#f0605d;--down:#3fbf7a;--panel:#1e2127;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:900px;margin:0 auto;padding:20px 16px 56px}
+a{color:inherit}
+.top{font-size:13px;margin-bottom:14px}
+.top a{color:var(--mute);text-decoration:none}
+.top a:hover{text-decoration:underline}
+h1{font-size:22px;margin:0 0 2px}
+.sub{margin:0 0 16px;font-size:13px;color:var(--mute)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.stat{background:var(--panel);border-radius:8px;padding:10px 12px;min-width:0}
+.stat b{display:block;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat span{font-size:12px;color:var(--mute)}
+.up{color:var(--up)}.down{color:var(--down)}
+@media (max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}.stat b{font-size:16px}}
+.chartbox{background:var(--panel);border-radius:8px;padding:12px 12px 6px;margin-bottom:18px}
+.charthead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.charthead b{font-size:14px}
+.ranges{display:flex;gap:6px}
+.ranges button{font:inherit;font-size:12px;padding:3px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
+.ranges button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+#chart svg{width:100%;height:auto;display:block}
+#chart .bu{fill:var(--up)}
+#chart .bd{fill:var(--down)}
+.chartlegend{font-size:11px;color:var(--mute);text-align:center;margin:2px 0 4px}
+.day{margin-bottom:18px}
+.dayhead{display:flex;align-items:baseline;gap:10px;padding:6px 0;border-bottom:2px solid var(--fg);font-variant-numeric:tabular-nums;flex-wrap:wrap}
+.dayhead .ddate{font-size:15px;font-weight:700}
+.dayhead .dweek{font-size:12px;color:var(--mute)}
+.dayhead .dsum{margin-left:auto;font-size:13px;font-weight:600}
+.ops{border:1px solid var(--line);border-top:0;border-radius:0 0 8px 8px;padding:0 10px}
+.ophead,.op{display:grid;grid-template-columns:minmax(0,1.5fr) 140px 120px;gap:4px 10px;align-items:center}
+.ophead{padding:6px 0;font-size:11px;color:var(--mute);border-bottom:1px solid var(--line)}
+.ophead span:nth-child(2),.ophead span:nth-child(3){text-align:right}
+.op{padding:9px 0;border-bottom:1px solid var(--line)}
+.op:last-child{border-bottom:0}
+.op .stk{min-width:0}
+.op .stk b{font-size:14px}
+.op .pct{font-size:11px;margin-left:6px;font-variant-numeric:tabular-nums}
+.op .seat{font-size:11px;color:var(--mute);line-height:1.45;margin-top:2px;word-break:break-all}
+.op .bs{display:flex;flex-direction:column;align-items:flex-end;font-size:12px;font-variant-numeric:tabular-nums;line-height:1.45;text-align:right}
+.op .bs .db{color:var(--up)}
+.op .bs .ds{color:var(--down)}
+.op .net{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;font-size:14px}
+.tag{display:inline-block;font-style:normal;font-size:10px;padding:0 5px;border-radius:8px;border:1px solid #8b5cf6;color:#8b5cf6;margin-left:5px;vertical-align:middle}
+@media (max-width:620px){
+ .ophead{display:none}
+ .op{grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;padding:10px 0}
+ .op .stk{grid-column:1;grid-row:1}
+ .op .net{grid-column:2;grid-row:1;white-space:nowrap}
+ .op .seat{grid-column:1/-1;grid-row:2}
+ .op .bs{grid-column:1/-1;grid-row:3;flex-direction:row;gap:14px;align-items:center;text-align:left;justify-content:flex-start}
+ .ops{padding:0 8px}
+}
+.empty{color:var(--mute);padding:28px 0;text-align:center}
+.credit{font-size:12px;color:var(--mute);letter-spacing:.4px;margin-top:30px;padding-top:12px;border-top:1px solid var(--line)}
+</style>
+<script src="data.js" charset="utf-8"></script>
+<script src="history.js" charset="utf-8"></script>
+</head>
+<body>
+<main>
+<div class="top"><a href="index.html">← 返回龙虎榜</a></div>
+<h1 id="title">游资</h1>
+<p class="sub" id="style"></p>
+<div class="stats" id="stats"></div>
+<div class="chartbox" id="chartbox">
+ <div class="charthead"><b>每日净买入</b><div class="ranges" id="ranges"><button type="button" data-r="5">近5日</button><button type="button" data-r="20" class="on">近20日</button><button type="button" data-r="60">近60日</button></div></div>
+ <div id="chart"></div>
+ <div class="chartlegend">红=当日净买入，绿=当日净卖出；悬浮/点按柱条看当天金额</div>
+</div>
+<div id="list"></div>
+<div class="credit">© @jaay</div>
+</main>
+<script>
+var DEFAULT_HY=[
+ ["章盟主", [["国泰","上海","江苏路"],["国泰","宁波","彩虹北路"],["中信证券","杭州","延安路"],["中信证券","杭州","富春路"],["中泰","上海","建国中路"]]],
+ ["炒股养家", [["中信证券","溧阳路"],["中信证券","古北路"],["光大","杭州","庆春路"],["华鑫","宛平南路"],["华鑫","宁波","沧海路"],["华鑫","红谷中大道"]]],
+ ["赵老哥", [["银河","绍兴"],["浙商","绍兴"]]],
+ ["乔帮主", [["招商","蛇口工业"]]],
+ ["方新侠", [["兴业","陕西"]]],
+ ["作手新一", [["国泰","南京","太平南路"],["国泰","武汉","紫阳东路"]]],
+ ["桑田路", [["宁波","桑田路"]]],
+ ["陈小群", [["银河","大连","黄河路"],["银河","大连","金马路"],["银河","北京","中关村"],["东亚前海","苏州","留园路"]]],
+ ["上塘路", [["财通","杭州","上塘路"],["财通","杭州","体育馆"]]],
+ ["中山东路", [["国泰","中山东路"]]],
+ ["佛山系", [["光大","佛山","绿景"],["光大","佛山","季华"],["湘财","佛山","祖庙"],["长江","佛山","普澜"]]],
+ ["小鳄鱼", [["南京证券","大钟亭"],["中金财富","南京","太平南路"],["中投","南京","太平南路"],["华泰","上海","武定路"],["东方证券","源深路"]]],
+ ["欢乐海岸", [["中泰","深圳","欢乐海岸"],["华泰","益田路","荣超"],["中信证券","深圳分公司"]]],
+ ["余哥", [["东吴","苏州","相城大道"],["财通","普陀山"],["申港","湖北分公司"],["申港","江苏分公司"],["甬兴","四川分公司"]]],
+ ["呼家楼", [["中信","北京","呼家楼"],["中信建投","中信大厦"],["中信","上海","凯滨路"]]],
+ ["92科比", [["国泰","泰州","鼓楼南路"],["兴业","南京","天元东路"]]],
+ ["六一中路", [["招商","福州","六一中路"]]],
+ ["上海超短帮", [["国泰","上海","新闸路"]]],
+ ["深南哥", [["光大","深圳","金田路"],["申万","深圳","金田路"]]],
+ ["著名刺客", [["海通","北京","阜外"],["东莞证券","北京分公司"]]],
+ ["北京炒家", [["长城","绵阳","飞云大道"]]],
+ ["消闲派", [["国泰","宜昌","沿江大道"],["开源","西安","西大街"]]],
+ ["宁波解放南", [["光大","宁波","解放南"]]],
+ ["北京知春路", [["国泰","北京","知春路"]]]
+];
+var STYLE={"章盟主":"趋势派，偏稳健，敢用大资金主封，也做蓝筹主升浪","炒股养家":"嗅觉灵敏，擅长点火引导封板，常做一字板","赵老哥":"题材派，喜欢强势涨停板，擅长题材波段","乔帮主":"低吸派，强势股断板后低吸博弈反包，多为一日游","方新侠":"喜欢多头排列加速上涨，连续加仓锁仓，基本不做接力","作手新一":"擅长连板和高位接力","桑田路":"以打板买入为主，可锁仓做 T，常参与妖股",
+"陈小群":"新生代游资，情绪周期与龙头战法，敢于锁仓，出手精准","上塘路":"顶级节点大师，首板胜率高，擅长扫板封板，多为隔日套利","中山东路":"东南派大资金，隔日快进快出，主打 20cm 创业板与赛道龙头","佛山系":"佛山无影脚，硬板缔造者，常独食封涨停，次日高开套利","小鳄鱼":"新生代 90 后游资，手法彪悍，偏好趋势容量票，常与机构合力","欢乐海岸":"老牌顶级游资，善锁仓造妖，主打人气龙头与波段主升","余哥":"95 后游资，擅长机构游资合力大妖股，常在高位上榜","呼家楼":"近年最强多头之一，席位溢价高，偏好主线龙头重仓主封","92科比":"淘股吧知名选手，精通各类短线手法，打板与低吸兼备","六一中路":"擅长人气股接力与情绪拐点，近年上榜频次居前","上海超短帮":"老牌超短资金，快进快出，偏好次新与题材首板","深南哥":"金田路老牌游资，偏好高位强势股与主升浪接力","著名刺客":"首板与低位潜伏见长，擅长事件驱动与题材挖掘","北京炒家":"打首板战法代表，高频小仓位，靠胜率累积复利","消闲派":"新生代活跃资金，偏好题材龙头与跌停反核博弈","宁波解放南":"宁波敢死队发源席位，老牌打板资金，历史席位仅供参考","北京知春路":"活跃于人气题材股，常见大额分歧博弈"};
+var HY=(window.LHB_HY&&window.LHB_HY.length>=DEFAULT_HY.length)?window.LHB_HY:DEFAULT_HY;
+var HIST=window.LHB_HIST||[];
+var LATEST={d:window.LHB_DATE||"",seats:window.LHB_SEATS||{},meta:window.LHB_META||{}};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function fmt(n){return Math.abs(n)>=10000?(n/10000).toFixed(2)+" 亿":Math.round(n).toLocaleString("en-US")+" 万"}
+function fmtAxis(n){n=Math.abs(n);return n>=10000?(n/10000).toFixed(1)+"亿":Math.round(n)+"万"}
+function isST(n){return /^(?:\*?ST|S\*?ST)/.test(String(n).replace(/[\s\u3000]/g,"").toUpperCase())}
+function seatShort(n){return String(n).replace(/股份有限公司|有限责任公司|证券营业部/g,"")}
+function hyName(s){
+ for(var i=0;i<HY.length;i++)for(var j=0;j<HY[i][1].length;j++)
+  if(HY[i][1][j].every(function(k){return s.indexOf(k)>=0}))return HY[i][0];
+ return "";
+}
+function getParam(k){
+ var m=new RegExp("[?&]"+k+"=([^&]*)").exec(location.search);
+ return m?decodeURIComponent(m[1].replace(/\+/g," ")):"";
+}
+var G=getParam("n")||"";
+var RECS={};
+HIST.forEach(function(x){if(x&&x.d)RECS[x.d]=x});
+if(LATEST.d)RECS[LATEST.d]={d:LATEST.d};
+var DAYS=Object.keys(RECS).sort();
+var cache={};
+function dayData(d){
+ if(cache[d])return cache[d];
+ var rec=RECS[d]||{},isLatest=(d===LATEST.d);
+ var seats=isLatest?LATEST.seats:(rec.sd||{});
+ var stocks={};
+ Object.keys(seats).forEach(function(stock){
+  if(isST(stock))return;
+  var s=seats[stock]||{},seen={};
+  ["buy","sell"].forEach(function(k){(s[k]||[]).forEach(function(a){
+   if(hyName(a[0])!==G)return;
+   var o=stocks[stock]=stocks[stock]||{name:stock,b:0,s:0,net:0,deps:{},inBuy:false,inSell:false};
+   if(k==="buy")o.inBuy=true;else o.inSell=true;
+   var key=a[0]+"|"+a[1]+"|"+a[2];
+   if(seen[key])return;seen[key]=1;
+   o.b+=a[1];o.s+=a[2];o.net=o.b-o.s;
+   var dd=o.deps[a[0]]=o.deps[a[0]]||{n:seatShort(a[0]),full:a[0],b:0,s:0};
+   dd.b+=a[1];dd.s+=a[2];
+  })});
+ });
+ if(!isLatest&&rec.h&&rec.h[G]){
+  Object.keys(rec.h[G]).forEach(function(stock){
+   if(stocks[stock]||isST(stock))return;
+   var n=rec.h[G][stock];
+   stocks[stock]={name:stock,b:Math.max(n,0),s:Math.max(-n,0),net:n,deps:{},inBuy:false,inSell:false};
+  });
+ }
+ var pct={};
+ if(isLatest){Object.keys(LATEST.meta).forEach(function(nm){var m=LATEST.meta[nm];if(m&&m.p!=null)pct[nm]=m.p})}
+ else if(rec.r){rec.r.forEach(function(r){if(r&&r[3]!=null)pct[r[0]]=r[3]})}
+ var arr=Object.keys(stocks).map(function(k){
+  var o=stocks[k];
+  o.deps=Object.keys(o.deps).map(function(x){return o.deps[x]});
+  o.pct=pct[k];
+  o.zuoT=o.inBuy&&o.inSell;
+  return o;
+ });
+ arr.sort(function(a,b){return Math.abs(b.net)-Math.abs(a.net)});
+ var tot=0;arr.forEach(function(o){tot+=o.net});
+ var out={d:d,stocks:arr,totalNet:tot};
+ cache[d]=out;return out;
+}
+function renderStats(){
+ var days=DAYS.map(dayData),active=days.filter(function(x){return x.stocks.length});
+ var tot=0;active.forEach(function(x){tot+=x.totalNet});
+ var uniq={};active.forEach(function(x){x.stocks.forEach(function(o){uniq[o.name]=1})});
+ var last=days.length?days[days.length-1]:null;
+ var hasLast=last&&last.stocks.length;
+ var el=document.getElementById("stats");
+ if(!el)return;
+ el.innerHTML='<div class="stat"><b class="'+(hasLast&&last.totalNet>=0?"up":"down")+'">'+(hasLast?((last.totalNet>=0?"+":"-")+fmt(Math.abs(last.totalNet))):"—")+'</b><span>最新日 '+(DAYS.length?esc(DAYS[DAYS.length-1]):"")+' 净买入</span></div>'
+ +'<div class="stat"><b class="'+(tot>=0?"up":"down")+'">'+(tot>=0?"+":"-")+fmt(Math.abs(tot))+'</b><span>近'+DAYS.length+'日累计净买入</span></div>'
+ +'<div class="stat"><b>'+active.length+'</b><span>上榜天数</span></div>'
+ +'<div class="stat"><b>'+Object.keys(uniq).length+'</b><span>操作股票数</span></div>';
+}
+function renderChart(range){
+ var days=DAYS;
+ if(range&&range<days.length)days=days.slice(-range);
+ var vals=days.map(function(d){return dayData(d).totalNet});
+ var mx=1;vals.forEach(function(v){if(Math.abs(v)>mx)mx=Math.abs(v)});
+ var W=720,H=190,PL=56,PR=10,PT=14,PB=24;
+ var cw=(W-PL-PR)/Math.max(days.length,1);
+ var mid=PT+(H-PT-PB)/2,hmax=(H-PT-PB)/2;
+ var s='<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg">';
+ s+='<line x1="'+PL+'" y1="'+mid+'" x2="'+(W-PR)+'" y2="'+mid+'" stroke="currentColor" stroke-opacity=".2"/>';
+ s+='<text x="'+(PL-6)+'" y="'+(PT+9)+'" text-anchor="end" font-size="11" fill="currentColor" opacity=".55">'+fmtAxis(mx)+'</text>';
+ s+='<text x="'+(PL-6)+'" y="'+(mid+4)+'" text-anchor="end" font-size="11" fill="currentColor" opacity=".55">0</text>';
+ s+='<text x="'+(PL-6)+'" y="'+(H-PB)+'" text-anchor="end" font-size="11" fill="currentColor" opacity=".55">-'+fmtAxis(mx)+'</text>';
+ days.forEach(function(d,i){
+  var v=vals[i];if(!v)return;
+  var bh=Math.max(1,Math.abs(v)/mx*hmax);
+  var bw=Math.max(2,cw*0.62),bx=PL+cw*i+(cw-bw)/2;
+  var y=v>=0?mid-bh:mid;
+  s+='<rect x="'+bx.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+bh.toFixed(1)+'" rx="1" class="'+(v>=0?"bu":"bd")+'"><title>'+d+' 净'+(v>=0?"买入 ":"卖出 ")+fmt(Math.abs(v))+'</title></rect>';
+ });
+ var step=Math.max(1,Math.ceil(days.length/7));
+ days.forEach(function(d,i){
+  if(i%step!==0)return;
+  var cx=PL+cw*(i+0.5);
+  s+='<text x="'+cx.toFixed(1)+'" y="'+(H-6)+'" text-anchor="middle" font-size="10" fill="currentColor" opacity=".55">'+d.slice(5)+'</text>';
+ });
+ s+='</svg>';
+ document.getElementById("chart").innerHTML=s;
+}
+function renderList(){
+ var el=document.getElementById("list");
+ var act=DAYS.slice().reverse().filter(function(d){return dayData(d).stocks.length});
+ if(!act.length){el.innerHTML='<div class="empty">该游资暂无操作记录</div>';return}
+ var DOW=["周日","周一","周二","周三","周四","周五","周六"];
+ el.innerHTML=act.map(function(d){
+  var dd=dayData(d),dow=DOW[new Date(d+"T00:00:00").getDay()];
+  var h='<div class="day"><div class="dayhead"><span class="ddate">'+d+'</span><span class="dweek">'+dow+'</span><span class="dsum '+(dd.totalNet>=0?"up":"down")+'">当日净'+(dd.totalNet>0?"买入 ":dd.totalNet<0?"卖出 ":"额 ")+fmt(Math.abs(dd.totalNet))+'</span></div>';
+  h+='<div class="ops"><div class="ophead"><span>股票 / 营业部</span><span>买入 / 卖出</span><span>净买入</span></div>';
+  h+=dd.stocks.map(function(o){
+   var deps=o.deps.map(function(x){return x.n}).join("、");
+   var fullTip=o.deps.map(function(x){return x.full}).join(" / ");
+   var pctTxt=o.pct!=null?'<span class="pct '+(o.pct>=0?"up":"down")+'">'+(o.pct>0?"+":"")+Number(o.pct).toFixed(2)+"%</span>":"";
+   return '<div class="op"><div class="stk"><b>'+esc(o.name)+'</b>'+pctTxt+(o.zuoT?'<span class="tag">做T</span>':'')+'<div class="seat" title="'+esc(fullTip)+'">'+esc(deps||"—")+'</div></div>'
+    +'<div class="bs"><span class="db">买入 '+fmt(o.b)+'</span><span class="ds">卖出 '+fmt(o.s)+'</span></div>'
+    +'<div class="net '+(o.net>=0?"up":"down")+'">'+(o.net>=0?"+":"-")+fmt(Math.abs(o.net))+'</div></div>';
+  }).join("");
+  return h+'</div></div>';
+ }).join("");
+}
+(function(){
+ var t=document.getElementById("title");
+ if(!G){t.textContent="未指定游资";document.getElementById("style").textContent="请从龙虎榜首页点击游资名字进入";document.getElementById("chartbox").style.display="none";return}
+ t.textContent=G;document.title=G+" · 游资详情";
+ document.getElementById("style").textContent=STYLE[G]||"";
+ renderStats();renderChart(20);renderList();
+ var btns=document.getElementById("ranges").querySelectorAll("button");
+ [].forEach.call(btns,function(b){b.addEventListener("click",function(){
+  [].forEach.call(btns,function(x){x.classList.remove("on")});b.classList.add("on");
+  renderChart(Number(b.dataset.r));
+ })});
+})();
+</script>
+</body>
+</html>
